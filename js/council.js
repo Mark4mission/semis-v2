@@ -122,7 +122,7 @@
           <input type="file" id="cn-${key}-file" style="display:none" multiple></div>`;
   /* 에디터에 초기값 주입 + 툴바/붙여넣기 배선 */
   /* 저장된 값 → 에디터. html 이 비었는데 평문에 마크업이 있으면 서식으로 해석
-     (세미 AI의 agenda_append 등은 text 만 채우므로 그대로 esc 하면 태그가 글자로 굳는다) */
+     (옛 세미 AI가 넣은 안건은 text 만 채워져 있어 그대로 esc 하면 태그가 글자로 굳는다) */
   const looksHtml = (s) => !!(window.SemisNotice && window.SemisNotice.looksLikeHtml
     ? window.SemisNotice.looksLikeHtml(s) : false);
   function initialRich(html, text) {

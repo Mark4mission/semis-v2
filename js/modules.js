@@ -39,10 +39,15 @@
 
   /* 만료·점검 도래 목록 (출입증/계약/장비/이수증 통합, v2.8)
      — v2.44: 상단 요약 타일과 카드가 같은 계산을 쓰도록 분리 */
+  /* v2.58: 메뉴를 숨긴 모듈은 대시보드 집계 · 이동 대상에서도 뺀다 (운항 현황 칸과 같은 규칙) */
+  const modHidden = (mod) => {
+    const mn = SeMIS.sortedMenus().find(m => m && m.type === "module" && m.module === mod);
+    return !!mn && SeMIS.menuHidden(mn);
+  };
   function expiryList(d, canWrite) {
     const dl = (ds) => ds ? Math.round((new Date(ds) - new Date(todayISO())) / 86400000) : null;
     const items = [];
-    (d.passes || []).forEach(x => {
+    if (!modHidden("passes")) (d.passes || []).forEach(x => {
       if (x.status !== "사용중" || !x.expire) return;
       const dd = dl(x.expire);
       if (dd <= 30) items.push({ d: dd, route: "passes", ico: "🪪", label: `출입증 · ${x.holder}${x.company ? " (" + x.company + ")" : ""}` });
@@ -89,7 +94,7 @@
     }
     const ex = expiryList(d, canWrite);
     const ex30 = ex.filter(x => x.d <= 30).length;
-    tiles.push({ n: ex30, label: "30일 내 만료 도래", tone: ex30 ? "tone-amber" : "tone-gray", go: ex[0] ? ex[0].route : "passes" });
+    tiles.push({ n: ex30, label: "30일 내 만료 도래", tone: ex30 ? "tone-amber" : "tone-gray", go: ex[0] ? ex[0].route : (["passes", "certs", "equipment"].find(r => !modHidden(r)) || "dashboard") });
 
     return `<div class="ds-panel ds-panel-tint ds-brief">
       <div class="ds-stats">${tiles.map(t =>
