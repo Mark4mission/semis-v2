@@ -7482,7 +7482,7 @@ function makeFetchStub(server) {
     });
     ok(!by("grp-level") && !by("grp-edu"), "옛 묶음 없음");
     ok(!M.some(m => /\(구버전\)/.test(m.label)), "(구버전) 링크 없음");
-    eq(M.filter(m => m.hidden).map(m => m.id).sort().join(","), "passes,training", "기본 숨김 2개");
+    eq(M.filter(m => m.hidden).map(m => m.id).sort().join(","), "minutes,passes,training", "기본 숨김 3개 (v2.58.1 회의록 게시판 추가)");
     eq(by("kpi").vis, "hq"); eq(by("ssi").vis, "hq"); eq(by("vault").vis, "hq"); eq(by("settings").vis, "admin");
     eq(e.S.normalizeData(), false, "멱등");
   });
@@ -7498,13 +7498,17 @@ function makeFetchStub(server) {
     ok(!labels(eu).includes("파트 업무") && !labels(eu).includes("보안 점검") && !labels(eu).includes("보안장비"), "user: 볼 메뉴 없는 묶음은 안 보임");
     ok(labels(eu).includes("규정 · 기준") && labels(eu).includes("SSI · 보안서약") && labels(eu).includes("출입증"), "user: 공개 묶음 표시");
     ok(!routes(eu).includes("ssi") && routes(eu).includes("pass-docs"), "user: SSI 모듈 제외 · 출입증 신청 서류 표시");
+    ok(!routes(ea).includes("minutes"), "회의록 게시판 숨김 (v2.58.1)");
+    eq(labels(ea)[0], "파트 업무", "admin: 파트 업무 묶음은 KPI 로 유지");
     const em = makeEnv(); loginAs(em, "manager");
-    ok(routes(em).includes("minutes") && !routes(em).includes("kpi"), "manager: 회의록 표시 · KPI 제외");
+    ok(!labels(em).includes("파트 업무"), "manager: 볼 메뉴(KPI · 회의록)가 없으면 묶음도 안 보임");
+    ok(routes(em).includes("schedule") && !routes(em).includes("minutes") && !routes(em).includes("kpi"), "manager: 일정 표시 · 회의록 · KPI 제외");
   });
   t("MR03 숨긴 모듈: 검색 제외 · 주소로는 열림 · 숨김 해제 시 복귀", () => {
     const e = makeEnv(); loginAs(e, "admin");
     ok(!e.w.SemisSearch.search("출입증 관리").some(x => x.route === "passes"), "검색 제외");
     ok(!e.w.SemisSearch.search("보안교육 관리").some(x => x.route === "training"), "검색 제외(교육)");
+    ok(!e.w.SemisSearch.search("회의록 게시판").some(x => x.route === "minutes"), "검색 제외(회의록 메뉴 · 자료)");
     go(e, "passes");
     ok(q(e, "#view").textContent.length > 0 && !/찾을 수 없/.test(q(e, "#view").textContent), "주소로 열림");
     const pm = e.S.data.menus.find(m => m.id === "passes");
@@ -8603,8 +8607,11 @@ function makeFetchStub(server) {
      ══════════════════════════════════════════════════════ */
 
   /* 폴더 1개 + 회의록 n건을 가진 환경 */
+  /* v2.58.1: 회의록 게시판은 기본 숨김 — 기능 시험은 메뉴를 다시 보이게 한 상태(관리자가 👁 로 되살린 경우)에서 한다 */
   function mnEnv(role) {
     const e = makeEnv();
+    const mm = e.S.data.menus.find(m => m && m.module === "minutes");
+    if (mm) delete mm.hidden;
     loginAs(e, role || "hq");
     return e;
   }
