@@ -36,7 +36,6 @@ const mnJS = read("js/minutes.js");
 const vtJS = read("js/vault.js");
 const caresJS = read("js/cares.js");
 const newsJS = read("js/news.js");
-const chatJS = read("js/chat.js");
 const searchJS = read("js/search.js");
 const kpiJS = read("js/kpi.js");
 const flcJS = read("js/flightcore.js");
@@ -77,6 +76,90 @@ function eq(got, want, msg) {
 }
 function ok(v, msg) { if (!v) throw new Error(msg || "expected truthy"); }
 
+/* ─── v2.57 이전 기본 메뉴 (구자료 · 백업 복원 마이그레이션 검증용) ─── */
+function legacyMenus() {
+  let seq = 0;
+  const g  = (id, label) => ({ id, seq: seq++, type: "group",  label });
+  const m  = (id, label, icon, module, vis, parent) => ({ id, seq: seq++, type: "module", label, icon, module, vis: vis || "all", parent: parent || null });
+  const lk = (id, label, icon, url, parent, opts) => Object.assign({ id, seq: seq++, type: "link", label, icon, url, vis: "all", parent: parent || null }, opts || {});
+  return [
+    m("dashboard", "대시보드", "🏠", "dashboard"),
+    m("schedule", "일정관리", "📅", "schedule", "mgr"),
+    m("minutes", "회의록 게시판", "🗒️", "minutes", "mgr"),
+    m("kpi", "KPI 현황", "📈", "kpi", "hq"),
+
+    g("grp-level", "항공보안등급"),
+    m("seclevel", "국가 보안등급 소개", "📖", "seclevel", "all", "grp-level"),
+    lk("lvl-now", "보안등급 현황 [현재]", "✅", "https://docs.google.com/document/d/1Fvsi7bcOofgXNv7PA5gPF4USuFAJ1JtLWrAApNY4BDM/edit?usp=sharing", "grp-level", { quick: true }),
+
+    g("grp-rule", "규정 / 인허가"),
+    m("regs-intl", "국제/국가 보안규정", "🌐", "regs-intl", "all", "grp-rule"),
+    m("regs-own", "자체 보안규정", "📘", "regs-own", "all", "grp-rule"),
+    m("iosa", "IOSA (국제 인허가)", "🏅", "iosa", "all", "grp-rule"),
+    lk("rule-intl", "국제/국가 보안규정 (구버전)", "🌐", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/%EA%B5%AD%EC%A0%9C%EA%B5%AD%EA%B0%80-%EB%B3%B4%EC%95%88%EA%B7%9C%EC%A0%95", "grp-rule"),
+    lk("rule-own", "자체 보안규정 (구버전)", "📘", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/%EC%9E%90%EC%B2%B4-%EB%B3%B4%EC%95%88%EA%B7%9C%EC%A0%95", "grp-rule"),
+    lk("rule-iosa", "IOSA 자료실 (구버전)", "🏅", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/iosa%EA%B5%AD%EC%A0%9C-%EC%9D%B8%ED%97%88%EA%B0%80", "grp-rule", { vis: "mgr" }),
+    m("ssi", "비밀 취급 / SSI", "㊙️", "ssi", "hq", "grp-rule"),
+    lk("rule-ssi", "비밀 취급 / SSI (구버전)", "㊙️", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/%EB%B9%84%EB%B0%80-%EC%B7%A8%EA%B8%89ssi", "grp-rule", { vis: "mgr" }),
+
+    g("grp-branch", "지점 / 협력업체"),
+    m("branches", "지점 관리", "🌍", "branches", "mgr", "grp-branch"),
+    m("contracts-mgmt", "계약서 관리", "💼", "contracts-mgmt", "hq", "grp-branch"),
+    lk("br-sys", "지점보안시스템", "💻", "https://sites.google.com/view/kjsemis/%EC%A7%80%EC%A0%90%ED%98%91%EB%A0%A5%EC%97%85%EC%B2%B4/%EC%A7%80%EC%A0%90%EB%B3%B4%EC%95%88%EC%8B%9C%EC%8A%A4%ED%85%9C", "grp-branch", { quick: true }),
+    lk("br-contract", "계약서 관리 (구버전)", "💼", "https://sites.google.com/view/kjsemis/%EC%A7%80%EC%A0%90%ED%98%91%EB%A0%A5%EC%97%85%EC%B2%B4/%EA%B3%84%EC%95%BD%EC%84%9C-%EA%B4%80%EB%A6%AC", "grp-branch", { vis: "mgr" }),
+    m("supervisors", "보안감독자 현황", "👥", "supervisors", "mgr", "grp-branch"),
+    m("stn-officers", "지점 보안담당자", "🛫", "stn-officers", "mgr", "grp-branch"),
+
+    g("grp-inspect", "보안 점검"),
+    m("insp-mgmt", "보안점검 일정관리", "🕵️", "inspection", "mgr", "grp-inspect"),
+    m("insp-car", "부적합·시정조치 (CAR)", "📋", "carcap", "hq", "grp-inspect"),
+    lk("insp-plan", "보안점검 일정 (구버전)", "🗓️", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A0%90%EA%B2%80/%EB%B3%B4%EC%95%88%EC%A0%90%EA%B2%80-%EC%9D%BC%EC%A0%95", "grp-inspect"),
+    lk("insp-cabin", "기내 보안점검", "✈️", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A0%90%EA%B2%80/%EC%A0%90%EA%B2%80%EA%B8%B0%EB%A1%9D-%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/%EA%B8%B0%EB%82%B4-%EB%B3%B4%EC%95%88%EC%A0%90%EA%B2%80", "grp-inspect"),
+    lk("insp-daily", "일일 보안점검", "🙆", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A0%90%EA%B2%80/%EC%A0%90%EA%B2%80%EA%B8%B0%EB%A1%9D-%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/%EC%9D%BC%EC%9D%BC-%EB%B3%B4%EC%95%88%EC%A0%90%EA%B2%80", "grp-inspect"),
+
+    g("grp-pass", "출입증"),
+    m("passes", "출입증 관리", "🪪", "passes", "mgr", "grp-pass"),
+    m("pass-docs", "출입증 신청 서류", "📋", "pass-docs", "all", "grp-pass"),
+    lk("pass-mgmt", "출입증 관리 (구버전)", "🪪", "https://sites.google.com/view/kjsemis/%EC%B6%9C%EC%9E%85%EC%A6%9D%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84/%EC%B6%9C%EC%9E%85%EC%A6%9D-%EA%B4%80%EB%A6%AC", "grp-pass"),
+
+    g("grp-equip", "보안장비"),
+    m("equipment", "보안장비 유지관리", "🔧", "equipment", "mgr", "grp-equip"),
+    m("council", "보안장비 협의회", "🤝", "council", "mgr", "grp-equip"),
+    m("billing", "대금 청구 관리", "🧾", "billing", "hq", "grp-equip"),
+    lk("equip-mgmt", "보안장비 관리 (구버전)", "🔧", "https://sites.google.com/view/kjsemis/%EC%B6%9C%EC%9E%85%EC%A6%9D%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84/%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84-%EA%B4%80%EB%A6%AC", "grp-equip"),
+    lk("equip-council", "보안장비 협의체 (구버전)", "🤝", "https://sites.google.com/view/kjsemis/%EC%B6%9C%EC%9E%85%EC%A6%9D%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84/%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84-%ED%98%91%EC%9D%98%EC%B2%B4", "grp-equip"),
+
+    g("grp-edu", "보안 증진"),
+    m("training", "보안교육 관리", "🎓", "training", "mgr", "grp-edu"),
+    m("certs", "교육 이수증 관리", "🎖", "certs", "mgr", "grp-edu"),
+    lk("edu-training", "보안 교육 (구버전)", "🎓", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A6%9D%EC%A7%84/%EB%B3%B4%EC%95%88-%EA%B5%90%EC%9C%A1", "grp-edu"),
+    lk("edu-campaign", "보안 캠페인", "📣", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A6%9D%EC%A7%84/%EB%B3%B4%EC%95%88-%EC%BA%A0%ED%8E%98%EC%9D%B8", "grp-edu"),
+
+    g("grp-abnormal", "비정상 상황"),
+    Object.assign(m("contacts", "보고체계 연락망", "☎️", "contacts", "mgr", "grp-abnormal"), { quick: true }),
+    lk("ab-contact", "보고체계 연락망 (구버전)", "☎️", "https://docs.google.com/spreadsheets/d/1DpNibLZVClfEDjNsKZR-LkXWX5SvE1jlM8JsubD_aIM/edit?usp=sharing", "grp-abnormal", { quick: true }),
+    lk("ab-munjasin", "문자의 신 (보안동보)", "📨", "https://www.munjasin.co.kr/", "grp-abnormal", { quick: true }),
+    lk("ab-guide", "문자의 신 이용 안내", "📖", "https://sites.google.com/view/kjsemis/%EB%B9%84%EC%A0%95%EC%83%81-%EC%83%81%ED%99%A9/%EB%AC%B8%EC%9E%90%EC%9D%98-%EC%8B%A0-%EB%B3%B4%EA%B3%A0-%EB%B0%A9%EB%B2%95-%EC%95%88%EB%82%B4", "grp-abnormal"),
+
+    g("grp-ref", "참고 / 링크"),
+    m("policy", "에어제타 보안정책", "🛡️", "policy", "all", "grp-ref"),
+    lk("ref-policy", "에어제타 보안정책 (구버전)", "🛡️", "https://drive.google.com/file/d/15V_aIYU9gB6nCp9AYQPE3kxePisQ2vJV/view?usp=sharing", "grp-ref"),
+    lk("ref-agreement", "보안 서약서", "✍️", "https://semis.pe.kr/pledge.html", "grp-ref"),
+    lk("ref-drive", "SeMIS Drive", "🗂️", "https://drive.google.com/drive/folders/1KSKO1ioqb8I0s-kysIkkP4yb2SwURXTW?usp=drive_link", "grp-ref", { vis: "mgr" }),
+    lk("ref-legacy", "구버전 (kjsemis)", "🕰️", "https://sites.google.com/view/kjsemis/", "grp-ref"),
+    lk("ref-boannews", "보안뉴스", "📰", "https://www.boannews.com/", "grp-ref"),
+
+    m("vault", "암호 관리", "🔐", "vault", "hq"),
+    m("settings", "시스템 설정", "⚙️", "settings", "admin")
+  ];
+}
+/* 기본 자료에 v2.57 이전 메뉴를 얹은 저장 자료 — makeEnv({ preData: legacyData() }) */
+const legacyData = () => {
+  const d = JSON.parse(JSON.stringify(makeEnv().S.data));
+  d.menus = legacyMenus();
+  return d;
+};
+
 /* ─── 환경 생성 ─── */
 const { VirtualConsole } = require("jsdom");
 function makeEnv(opts = {}) {
@@ -98,7 +181,7 @@ function makeEnv(opts = {}) {
     if (!w.crypto || !w.crypto.subtle) Object.defineProperty(w, "crypto", { value: wc, configurable: true });
   } catch (e) { /* 구버전 Node 등 — vault 테스트만 영향 */ }
   // 개별 eval 간에는 최상위 const 바인딩이 공유되지 않으므로 한 번에 평가
-  w.eval(lgJS + "\n;" + appJS + "\n;" + modJS + "\n;" + calJS + "\n;" + inspJS + "\n;" + carcapJS + "\n;" + ctJS + "\n;" + brJS + "\n;" + psJS + "\n;" + eqJS + "\n;" + trJS + "\n;" + cnJS + "\n;" + rgJS + "\n;" + ofJS + "\n;" + slJS + "\n;" + iosaJS + "\n;" + pdJS + "\n;" + plJS + "\n;" + ctcJS + "\n;" + blJS + "\n;" + cnclJS + "\n;" + qrJS + "\n;" + mnJS + "\n;" + vtJS + "\n;" + caresJS + "\n;" + newsJS + "\n;" + chatJS + "\n;" + searchJS + "\n;" + kpiJS + "\n;" + flcJS + "\n;" + fltJS + "\n;" + pltJS + "\n;" + plgJS + "\n;" + syncJS + "\n;" + powJS + "\n;" + faJS);
+  w.eval(lgJS + "\n;" + appJS + "\n;" + modJS + "\n;" + calJS + "\n;" + inspJS + "\n;" + carcapJS + "\n;" + ctJS + "\n;" + brJS + "\n;" + psJS + "\n;" + eqJS + "\n;" + trJS + "\n;" + cnJS + "\n;" + rgJS + "\n;" + ofJS + "\n;" + slJS + "\n;" + iosaJS + "\n;" + pdJS + "\n;" + plJS + "\n;" + ctcJS + "\n;" + blJS + "\n;" + cnclJS + "\n;" + qrJS + "\n;" + mnJS + "\n;" + vtJS + "\n;" + caresJS + "\n;" + newsJS + "\n;" + searchJS + "\n;" + kpiJS + "\n;" + flcJS + "\n;" + fltJS + "\n;" + pltJS + "\n;" + plgJS + "\n;" + syncJS + "\n;" + powJS + "\n;" + faJS);
   const S = w.SeMIS;
   if (opts.boot !== false) { S.boot(); if (w.SemisSearch) w.SemisSearch.init(); }
   const env = { dom, w, S, Sync: w.SemisSync, Cal: w.SemisCalendar };
@@ -240,8 +323,8 @@ const localToday = () => { // 로컬 (calendar.js todayISO와 동일 기준)
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 };
 
-/* ══════ 가짜 서버 (SQL 규칙을 그대로 흉내) — RPC pull/push·로그인·서명·관리자 · 파일 함수 · 팀 채팅 REST ══════
-   server = { rows:[{key,value,updated_at,updated_by}], history:[], fail, accounts:[{id,login,name,role,vendor,pw}], files:{}, chat:[] } */
+/* ══════ 가짜 서버 (SQL 규칙을 그대로 흉내) — RPC pull/push·로그인·서명·관리자 · 파일 함수 ══════
+   server = { rows:[{key,value,updated_at,updated_by}], history:[], fail, accounts:[{id,login,name,role,vendor,pw}], files:{} } */
 const clone = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const sameVendor = (a, b) => {
   const n = (s) => String(s || "").replace(/[\s㈜()주식회사]/g, "").toLowerCase();
@@ -304,7 +387,6 @@ function makeFetchStub(server) {
   server.history = server.history || [];
   server.sessions = server.sessions || {};
   server.audit = server.audit || [];
-  server.chat = server.chat || [];
   server.files = server.files || {};
   server.accounts = server.accounts || [];
   let seq = 0;
@@ -524,37 +606,6 @@ function makeFetchStub(server) {
       const f = rpc[m[1]];
       if (!f || (server.noStamps && m[1] === "semis_v2_stamps")) return reply(404, {});
       try { return reply(200, f(body || {}, o)); } catch (e) { return reply(403, { code: "42501", message: String(e.message) }); }
-    }
-    if (u.indexOf("/rest/v1/chat_messages") >= 0) {
-      const usr = userOf(o);
-      const canRoom = (r) => {
-        r = r || "team";
-        if (!usr) return false;
-        if (r === "team") return usr.role !== "vendor";
-        if (usr.role === "admin") return true;
-        const room = (((store("chatRooms") || {}).value) || []).find(x => x && x.id === r);
-        return !!(room && Array.isArray(room.members) && room.members.indexOf(usr.origId) >= 0);
-      };
-      if (method === "GET") {
-        const rm = /[?&]room=eq\.([^&]+)/.exec(u);
-        const room = rm ? decodeURIComponent(rm[1]) : null;
-        return reply(200, server.chat.filter(x => canRoom(x.room) && (!room || x.room === room)).slice().reverse());
-      }
-      if (method === "POST") {
-        const b = body || {};
-        if (!canRoom(b.room)) return reply(403, { code: "42501" });
-        const row = { id: "m" + (++seq), created_at: new Date(Date.now() + seq).toISOString(), author: usr.name, author_id: usr.id, role: usr.role, text: String(b.text || "").slice(0, 2000), room: b.room || "team" };
-        server.chat.push(row);
-        return reply(201, [row]);
-      }
-      if (method === "DELETE") {
-        const im = /[?&]id=eq\.([^&]+)/.exec(u);
-        const id = im ? decodeURIComponent(im[1]) : "";
-        const row = server.chat.find(x => x.id === id);
-        if (!row || !canRoom(row.room) || !(row.author_id === usr.id || usr.role === "admin")) return reply(200, []);
-        server.chat = server.chat.filter(x => x.id !== id);
-        return reply(200, [row]);
-      }
     }
     if (u.indexOf("/functions/v1/semis-files") >= 0) {
       const s = whoOf(o);
@@ -784,7 +835,7 @@ function makeFetchStub(server) {
     });
     t("R41 네비: 그룹/링크 렌더 + 새 창 속성", () => {
       const links = qa(e, "#nav-menu a.nav-item");
-      ok(links.length > 5);
+      ok(links.length >= 5);
       ok(links.every(a => a.target === "_blank" && a.rel === "noopener"));
     });
     t("R42 네비 권한 필터: user에게 mgr 메뉴 숨김", () => {
@@ -1882,7 +1933,7 @@ function makeFetchStub(server) {
     const withData = (e) => { e.S.data.contacts = JSON.parse(JSON.stringify(SAMPLE)); e.S.saveSilent(); };
 
     t("CT01 normalize: contacts 기본 구조 + 메뉴 자동 삽입(grp-abnormal 최상단)", () => {
-      const e = makeEnv();
+      const e = makeEnv({ preData: legacyData() });
       ok(e.S.data.contacts && Array.isArray(e.S.data.contacts.sections), "기본 빈 구조");
       const mn = e.S.data.menus.find(m => m.type === "module" && m.module === "contacts");
       ok(mn, "모듈 메뉴 존재");
@@ -3181,7 +3232,7 @@ function makeFetchStub(server) {
   };
 
   t("V801 normalize: 신규 배열/메뉴 자동 삽입 (구서버 데이터 마이그레이션)", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     const d = e.S.data;
     // 구버전 상태 시뮬레이션: 신규 모듈 메뉴/배열 제거 + 구링크 라벨 원복
     d.menus = d.menus.filter(m => !(m.type === "module" && ["passes", "equipment", "training", "contracts-mgmt"].includes(m.module)));
@@ -3210,7 +3261,7 @@ function makeFetchStub(server) {
 
   /* ══════════ [SB] v2.22 사이드바 — 그룹 분리 · 계정별 접기 · 툴바 · 축소 ══════════ */
   t("SB01 기본 메뉴: 출입증(grp-pass) / 보안장비(grp-equip) 분리", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     const d = e.S.data;
     const pass = d.menus.find(m => m.id === "grp-pass" && m.type === "group");
     const equip = d.menus.find(m => m.id === "grp-equip" && m.type === "group");
@@ -3230,7 +3281,7 @@ function makeFetchStub(server) {
   });
 
   t("SB02 구버전(grp-pass 통합) 데이터 → 분리 마이그레이션", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     const d = e.S.data;
     // 구버전 재현: grp-equip 제거 + 라벨 원복 + 장비류를 grp-pass 소속으로
     d.menus = d.menus.filter(m => m.id !== "grp-equip");
@@ -3515,6 +3566,8 @@ function makeFetchStub(server) {
   t("DX01 만료·점검 도래 카드: 출입증/계약/장비 통합 (manager)", () => {
     const e = makeEnv();
     loginAs(e, "hq");
+    const pm = e.S.data.menus.find(m => m.module === "passes");
+    delete pm.hidden; // v2.58: 기본은 숨김 — 메뉴를 다시 보이게 한 상태에서 확인
     e.S.data.passes = [{ id: "p1", kind: "상주직원", holder: "박만료", company: "", no: "", area: "", issue: "", expire: shiftDay(5), status: "사용중", note: "" }];
     e.S.data.contracts = [{ id: "c1", name: "만료임박계약", party: "", category: "기타", start: "", end: shiftDay(20), amount: "", owner: "", autoRenew: false, fileUrl: "", status: "유효", note: "" }];
     e.S.data.equipment = [{ id: "q1", type: "ETD(폭발물흔적)", name: "내용연수장비", serial: "", location: "", vendor: "", mfgDate: "2021-01-01", installed: "", status: "정상", logs: [], note: "" }];
@@ -3523,6 +3576,12 @@ function makeFetchStub(server) {
     ok(box.includes("박만료"), "출입증 표시");
     ok(box.includes("만료임박계약"), "계약 표시(manager)");
     ok(box.includes("내용연수장비"), "장비 내용연수 표시");
+    // v2.58: 출입증 관리 메뉴를 숨기면 만료 목록에서도 빠진다
+    pm.hidden = true;
+    go(e, "schedule"); go(e, "dashboard");
+    const box2 = q(e, "#expiry-box").textContent;
+    ok(!box2.includes("박만료"), "숨긴 모듈은 집계 제외");
+    ok(box2.includes("만료임박계약"), "다른 항목은 그대로");
   });
 
   t("DV01 대시보드 카드 권한: user에게 민감 카드 숨김 (v2.10.1)", () => {
@@ -3902,7 +3961,7 @@ function makeFetchStub(server) {
 
   /* ══════════ [RG] 규정 관리 (v2.12) ══════════ */
   t("RG01 마이그레이션: regulations 배열 + 메뉴 자동 삽입 + 구링크 구분", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     ok(Array.isArray(e.S.data.regulations), "regulations 배열");
     const mi = e.S.data.menus.find(m => m.type === "module" && m.module === "regs-intl");
     const mo = e.S.data.menus.find(m => m.type === "module" && m.module === "regs-own");
@@ -4151,7 +4210,7 @@ function makeFetchStub(server) {
 
   /* ══════════ [PL] 보안정책 뷰어 (v2.14) ══════════ */
   t("PL01 마이그레이션: policy 구조 + 메뉴 삽입 + 구링크 구분 + 동기화 키", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     ok(e.S.data.policy && "ko" in e.S.data.policy && "en" in e.S.data.policy, "policy {ko,en}");
     const mn = e.S.data.menus.find(m => m.type === "module" && m.module === "policy");
     ok(mn, "policy 모듈 메뉴");
@@ -4259,7 +4318,7 @@ function makeFetchStub(server) {
   const isoDay = (off) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + off); return d.toISOString().slice(0, 10); };
 
   t("CT01 마이그레이션: certs 배열 + 메뉴(보안교육 다음, mgr) + 동기화 키", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     ok(Array.isArray(e.S.data.certs), "certs 배열");
     const mn = e.S.data.menus.find(m => m.type === "module" && m.module === "certs");
     ok(mn, "certs 메뉴");
@@ -5257,7 +5316,7 @@ function makeFetchStub(server) {
 
   /* ══════════ [GS] 전역 통합 검색 (v2.18) ══════════ */
   {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     loginAs(e, "hq");
     const SS = e.w.SemisSearch;
 
@@ -5339,7 +5398,7 @@ function makeFetchStub(server) {
       S2.saveSilent();
     };
     t("GS12 user(일반) — 보안 데이터/메뉴 검색 제외, 공개 항목만", () => {
-      const e2 = makeEnv();
+      const e2 = makeEnv({ preData: legacyData() });
       loginAs(e2, "user");
       mkData(e2.S);
       const SS2 = e2.w.SemisSearch;
@@ -5351,7 +5410,7 @@ function makeFetchStub(server) {
       ok(SS2.search("출입증").some(x => x.url), "공개 링크(구버전, vis:all)는 노출");
     });
     t("GS13 manager — 보안 열람 가능, 대외비(hq) 제외", () => {
-      const e2 = makeEnv();
+      const e2 = makeEnv({ preData: legacyData() });
       loginAs(e2, "manager");
       mkData(e2.S);
       const SS2 = e2.w.SemisSearch;
@@ -5744,7 +5803,7 @@ function makeFetchStub(server) {
 
   /* ══════════ [CN*] 보안장비 협의회 회의록 (v2.24) ══════════ */
   t("CN01 normalize: council 배열/메뉴 자동 삽입 + 구링크 (구버전) 구분", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     const d = e.S.data;
     // 구버전 상태 시뮬레이션
     d.menus = d.menus.filter(m => !(m.type === "module" && m.module === "council"));
@@ -7374,223 +7433,112 @@ function makeFetchStub(server) {
     ok(/supervisors: "mid", "stn-officers": "mid"/.test(appJS), "VIEW_WIDTH 등록");
   });
 
-  /* ══════════ [CH] 세미 · 팀 채팅 위젯 (v2.35) ══════════ */
-  {
-    /* 채팅 전용 fetch 스텁: chat_messages REST + semi-chat Edge + 기타(빈 배열) */
-    function makeChatFetch() {
-      const st = { rows: [], edgeReply: "안녕하세요! 세미예요.", calls: [] };
-      st.fetch = (url, opts = {}) => {
-        const u = String(url);
-        const method = (opts && opts.method) || "GET";
-        st.calls.push({ url: u, method, headers: (opts && opts.headers) || {}, body: opts && opts.body ? JSON.parse(opts.body) : null });
-        if (u.includes("/functions/v1/semi-chat")) {
-          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ reply: st.edgeReply }) });
-        }
-        if (u.includes("/rest/v1/chat_messages")) {
-          if (method === "GET")
-            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(st.rows.slice().reverse()) });
-          if (method === "POST") {
-            const b = JSON.parse(opts.body);
-            const row = Object.assign({
-              id: "cm" + (st.rows.length + 1),
-              created_at: new Date(Date.now() + st.rows.length * 1000).toISOString()
-            }, b);
-            st.rows.push(row);
-            return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve([row]) });
-          }
-          if (method === "DELETE") {
-            const m = u.match(/id=eq\.([^&]+)/);
-            const id = m && decodeURIComponent(m[1]);
-            st.rows = st.rows.filter(r => r.id !== id);
-            return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve([]) });
-          }
-        }
-        if (method === "GET") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
-        return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve([]) });
-      };
-      return st;
-    }
-    const tick = (ms = 15) => new Promise(r => setTimeout(r, ms));
+  /* ══════════ [CH] 세미 · 팀 채팅 위젯 폐지 (v2.58) ══════════ */
+  t("CH01 위젯 폐지 — 스크립트 · 연동 · CSS · 동기화 항목이 남아 있지 않다", () => {
+    const html = read("index.html");
+    ok(!/chat\.js/.test(html), "index.html 에 chat.js 없음");
+    ok(!fs.existsSync(path.join(ROOT, "js/chat.js")), "js/chat.js 삭제");
+    ok(!fs.existsSync(path.join(ROOT, "supabase/functions/semi-chat")), "semi-chat 함수 원본 삭제");
+    ok(!/SemisChat/.test(appJS), "app.js 연동 없음");
+    ok(!/\.chat-(fab|panel|root)/.test(read("css/main.css")), "CSS 없음");
+    const src = [appJS, modJS, syncJS, searchJS].join("\n");
+    ok(!/semi-chat|chat_messages/.test(src), "채팅 서버 호출 없음");
+  });
+  t("CH02 로그인 화면에 위젯이 없고 대화방 목록은 동기화하지 않는다", () => {
+    const e = makeEnv();
+    loginAs(e, "hq");
+    ok(!q(e, "#chat-fab") && !q(e, "#chat-root"), "위젯 없음");
+    eq(typeof e.w.SemisChat, "undefined", "SemisChat 없음");
+    ok(!e.Sync.SYNC_KEYS.includes("chatRooms"), "SYNC_KEYS 에서 제외");
+    e.S.data.chatRooms = [{ id: "crA", name: "옛 방", members: [] }];
+    e.S.normalizeData();
+    eq(e.S.data.chatRooms, undefined, "탭 사본에서 제거");
+  });
 
-    await ta("CH01 내부 계정 로그인 → 위젯 표시 · 세미 탭 기본 · 인사말/추천칩", async () => {
-      const st = makeChatFetch();
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "manager");
-      await tick();
-      ok(q(e, "#chat-fab"), "FAB 존재");
-      ok(q(e, "#chat-panel").classList.contains("hidden"), "패널 기본 닫힘");
-      q(e, "#chat-fab").click();
-      ok(!q(e, "#chat-panel").classList.contains("hidden"), "클릭 시 열림");
-      ok(!q(e, "#chat-body-semi").classList.contains("hidden"), "세미 탭 기본");
-      ok(q(e, "#semi-msgs").textContent.includes("세미"), "세미 인사말");
-      ok(qa(e, "#semi-msgs .chat-chip").length >= 2, "추천 질문 칩");
+  /* ══════════ [MR] 메뉴 재구성 (v2.58) — 본사 항공보안파트 업무 기준 묶음 ══════════ */
+  const MR_GROUPS = [
+    ["grp-work", "파트 업무", ["kpi", "minutes"]],
+    ["grp-rule", "규정 · 기준", ["policy", "regs-own", "regs-intl", "iosa", "seclevel"]],
+    ["grp-ssi", "SSI · 보안서약", ["ssi", "ref-agreement"]],
+    ["grp-inspect", "보안 점검", ["insp-mgmt", "insp-car"]],
+    ["grp-branch", "조직 · 지점", ["branches", "stn-officers", "supervisors", "certs", "contracts-mgmt", "training"]],
+    ["grp-pass", "출입증", ["pass-docs", "passes"]],
+    ["grp-equip", "보안장비", ["equipment", "council", "billing"]],
+    ["grp-abnormal", "비정상 상황", ["contacts", "ab-munjasin", "ab-guide"]],
+    ["grp-ref", "참고 / 링크", ["ref-drive", "ref-boannews", "ref-legacy"]]
+  ];
+  t("MR01 기본 메뉴: 묶음 9개 · 소속 · 순서 · 옛 링크 없음 · 멱등", () => {
+    const e = makeEnv();
+    const M = e.S.data.menus;
+    const by = (id) => M.find(m => m.id === id);
+    const seqOf = (id) => by(id).seq;
+    const tops = M.filter(m => !m.parent || m.type === "group").sort((a, b) => a.seq - b.seq).map(m => m.id);
+    eq(tops.join(","), ["dashboard", "schedule", "flight"].concat(MR_GROUPS.map(g => g[0]), ["vault", "settings"]).join(","), "최상위 순서");
+    MR_GROUPS.forEach(([gid, label, kids]) => {
+      eq(by(gid).label, label, gid + " 이름");
+      const got = M.filter(m => m.parent === gid).sort((a, b) => a.seq - b.seq).map(m => m.id);
+      eq(got.join(","), kids.join(","), gid + " 하위 순서");
+      ok(kids.every(k => seqOf(k) > seqOf(gid)), gid + " 하위는 묶음 뒤");
     });
-
-    await ta("CH02 vendor 로그인 → 위젯 표시(v2.46) · 팀 탭은 초대 방 없으면 빈 상태", async () => {
-      const st = makeChatFetch();
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "vendor");
-      await tick();
-      ok(q(e, "#chat-fab"), "vendor에게도 FAB 표시(v2.46)");
-      ok(e.w.SemisChat.canUse({ role: "vendor" }), "vendor 허용");
-      ok(!e.w.SemisChat.canUse({ role: "signer" }), "signer 차단");
-      ok(!e.w.SemisChat.canUse(null), "미로그인 차단");
-      ok(e.w.SemisChat.canUse({ role: "user" }), "user 허용");
-      // 초대된 방이 없으면 팀 탭은 빈 상태 + 입력폼 숨김 + 내부 기본방 미노출
-      eq(e.w.SemisChat.visibleRooms().length, 0, "내부 기본방 미노출");
-      q(e, "#chat-fab").click();
-      e.w.SemisChat.setTab("team");
-      ok(q(e, "#team-msgs").textContent.includes("초대된 채팅방이 없"), "빈 상태 안내");
-      ok(q(e, "#team-form").classList.contains("hidden"), "입력폼 숨김");
-      ok(!q(e, "#chat-room-add"), "vendor에겐 방 만들기 버튼 없음");
+    ok(!by("grp-level") && !by("grp-edu"), "옛 묶음 없음");
+    ok(!M.some(m => /\(구버전\)/.test(m.label)), "(구버전) 링크 없음");
+    eq(M.filter(m => m.hidden).map(m => m.id).sort().join(","), "passes,training", "기본 숨김 2개");
+    eq(by("kpi").vis, "hq"); eq(by("ssi").vis, "hq"); eq(by("vault").vis, "hq"); eq(by("settings").vis, "admin");
+    eq(e.S.normalizeData(), false, "멱등");
+  });
+  t("MR02 사이드바: 권한별 묶음 표시 · 숨김 모듈 제외", () => {
+    const labels = (env) => qa(env, "#nav-menu .nav-group-label").map(x => x.querySelector("span").textContent);
+    const routes = (env) => qa(env, "#nav-menu button.nav-item").map(x => x.dataset.route);
+    const ea = makeEnv(); loginAs(ea, "admin");
+    eq(labels(ea).join("|"), MR_GROUPS.map(g => g[1]).join("|"), "admin: 묶음 9개 순서");
+    ok(!routes(ea).includes("passes") && !routes(ea).includes("training"), "숨김 모듈은 관리자 사이드바에도 없음");
+    eq(routes(ea).slice(0, 3).join(","), "dashboard,schedule,flight", "맨 위 3개");
+    eq(routes(ea).slice(-2).join(","), "vault,settings", "맨 아래 2개");
+    const eu = makeEnv(); loginAs(eu, "user");
+    ok(!labels(eu).includes("파트 업무") && !labels(eu).includes("보안 점검") && !labels(eu).includes("보안장비"), "user: 볼 메뉴 없는 묶음은 안 보임");
+    ok(labels(eu).includes("규정 · 기준") && labels(eu).includes("SSI · 보안서약") && labels(eu).includes("출입증"), "user: 공개 묶음 표시");
+    ok(!routes(eu).includes("ssi") && routes(eu).includes("pass-docs"), "user: SSI 모듈 제외 · 출입증 신청 서류 표시");
+    const em = makeEnv(); loginAs(em, "manager");
+    ok(routes(em).includes("minutes") && !routes(em).includes("kpi"), "manager: 회의록 표시 · KPI 제외");
+  });
+  t("MR03 숨긴 모듈: 검색 제외 · 주소로는 열림 · 숨김 해제 시 복귀", () => {
+    const e = makeEnv(); loginAs(e, "admin");
+    ok(!e.w.SemisSearch.search("출입증 관리").some(x => x.route === "passes"), "검색 제외");
+    ok(!e.w.SemisSearch.search("보안교육 관리").some(x => x.route === "training"), "검색 제외(교육)");
+    go(e, "passes");
+    ok(q(e, "#view").textContent.length > 0 && !/찾을 수 없/.test(q(e, "#view").textContent), "주소로 열림");
+    const pm = e.S.data.menus.find(m => m.id === "passes");
+    delete pm.hidden; e.S.renderNav();
+    ok(qa(e, "#nav-menu button.nav-item").some(x => x.dataset.route === "passes"), "숨김 해제 → 사이드바 복귀");
+  });
+  t("MR04 메뉴 자동 삽입: 새 묶음 구조에서도 제자리 · 옛 구조는 옛 묶음", () => {
+    const e = makeEnv();
+    const pre = JSON.parse(JSON.stringify(e.S.data));
+    pre.menus = pre.menus.filter(m => !["training", "certs", "seclevel", "policy", "ssi"].includes(m.module));
+    const e2 = makeEnv({ preData: pre });
+    const par = (env, mod) => (env.S.data.menus.find(m => m.type === "module" && m.module === mod) || {}).parent;
+    eq(par(e2, "training"), "grp-branch"); eq(par(e2, "certs"), "grp-branch");
+    eq(par(e2, "seclevel"), "grp-rule"); eq(par(e2, "policy"), "grp-rule"); eq(par(e2, "ssi"), "grp-ssi");
+    eq(e2.S.normalizeData(), false, "멱등");
+    const old = legacyData();
+    old.menus = old.menus.filter(m => !["training", "certs", "seclevel"].includes(m.module));
+    const e3 = makeEnv({ preData: old });
+    eq(par(e3, "training"), "grp-edu"); eq(par(e3, "certs"), "grp-edu"); eq(par(e3, "seclevel"), "grp-level");
+  });
+  t("MR05 운영 반영 SQL 기록: 묶음 · 소속이 코드 기본값과 같다", () => {
+    const sql = read("tools/sql/menus-v2.58.sql");
+    MR_GROUPS.forEach(([gid, label, kids]) => {
+      ok(sql.includes("\x27" + gid + "\x27") && sql.includes(label), gid + " 묶음");
+      kids.forEach(k => ok(new RegExp("\\(\x27" + k + "\x27,\\s*\x27" + gid + "\x27").test(sql), k + " → " + gid));
     });
-
-    await ta("CH08 채팅방(v2.46): 내부 기본방 + 초대제 방 가시성·전송 room 태깅", async () => {
-      const st = makeChatFetch();
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "hq");
-      await tick();
-      // 기본: 내부 계정은 team 방
-      eq(e.w.SemisChat.room, "team", "기본 방 team");
-      ok(e.w.SemisChat.visibleRooms().some(r => r.id === "team"), "내부 기본방 노출");
-      ok(q(e, "#chat-room-add"), "hq: 방 만들기 버튼");
-      // 초대제 방 생성(데이터 직접 주입) — hq 본인 + 인씨스 계정
-      e.S.data.chatRooms = [
-        { id: "crA", name: "인씨스 협력 채널", members: ["thq", "insisT"], createdBy: "thq", created: "" },
-        { id: "crB", name: "타업체 방", members: ["proscomT"], createdBy: "thq", created: "" }];
-      e.S.saveSilent();
-      const vis = e.w.SemisChat.visibleRooms();
-      ok(vis.some(r => r.id === "crA"), "멤버인 방 노출");
-      ok(!vis.some(r => r.id === "crB"), "비멤버 방 미노출");
-      // 방 전환 + 전송 시 room 태깅
-      e.w.SemisChat.setTab("team");
-      e.w.SemisChat.setRoom("crA");
-      await e.w.SemisChat.sendTeam("협력 채널 첫 메시지");
-      await tick();
-      const post = st.calls.filter(c => c.method === "POST" && c.url.includes("chat_messages")).pop();
-      eq(post.body.room, "crA", "전송 메시지에 방 id");
-      // 다른 방 수신분은 현재 방에 표시되지 않고 배지만
-      e.w.SemisChat.addIncoming({ id: "y1", created_at: new Date().toISOString(),
-        author: "팀원", author_id: "tmgr", role: "manager", room: "team", text: "내부방 메시지" });
-      ok(!q(e, "#team-msgs").textContent.includes("내부방 메시지"), "타 방 메시지 미표시");
-      // vendor 계정으로 재로그인 → 초대된 crA만 보임 + 내부 기본방 없음
-      loginAs(e, "vendor", { vendor: "인씨스", id: "insisT", name: "인씨스" });
-      await tick();
-      const vv = e.w.SemisChat.visibleRooms();
-      eq(vv.length, 1, "vendor: 초대된 방 1개만");
-      eq(vv[0].id, "crA", "vendor: crA 노출");
-      eq(e.w.SemisChat.room, "crA", "vendor 기본 방 = 초대된 방");
-      ok(!q(e, "#chat-room-add"), "vendor: 방 관리 버튼 없음");
-    });
-
-    t("CH09 chatRooms 동기화·정규화 (v2.46)", () => {
-      const e = makeEnv();
-      ok(e.Sync.SYNC_KEYS.includes("chatRooms"), "SYNC_KEYS 등록");
-      ok(Array.isArray(e.S.data.chatRooms), "normalize: 배열 보장");
-    });
-
-    await ta("CH03 팀 채팅 전송 → REST POST(작성자 정보) + 내 말풍선 렌더", async () => {
-      const st = makeChatFetch();
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "hq");
-      await tick();
-      e.w.SemisChat.setTab("team");
-      await e.w.SemisChat.sendTeam("안녕하세요 팀!");
-      await tick();
-      const post = st.calls.find(c => c.method === "POST" && c.url.includes("chat_messages"));
-      ok(post, "POST 발생");
-      eq(post.body.author_id, "thq", "author_id");
-      eq(post.body.role, "hq", "역할 저장");
-      const rows = qa(e, "#team-msgs .chat-row");
-      ok(rows.length >= 1, "메시지 렌더");
-      ok(rows[rows.length - 1].className.includes("mine"), "내 메시지 우측 정렬");
-      ok(q(e, "#team-msgs").textContent.includes("안녕하세요 팀!"), "본문 표시");
-      ok(e.w.localStorage.getItem("semis2:chatTab") === "team", "탭 상태 저장");
-    });
-
-    await ta("CH04 수신 메시지 → 안읽음 배지 → 팀 탭 열람 시 읽음 처리", async () => {
-      const st = makeChatFetch();
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "manager");
-      await tick();
-      e.w.SemisChat.addIncoming({ id: "x1", created_at: new Date().toISOString(),
-        author: "최상일", author_id: "hq", role: "hq", text: "회의 10시!" });
-      ok(!q(e, "#chat-badge").classList.contains("hidden"), "FAB 배지 표시");
-      eq(q(e, "#chat-badge").textContent, "1", "배지 1건");
-      eq(e.w.SemisChat.unreadCount(
-        [{ id: "a", created_at: "2026-01-01T00:00:00Z", author_id: "hq" }], "", "me"), 1, "unread 계산");
-      eq(e.w.SemisChat.unreadCount(
-        [{ id: "a", created_at: "2026-01-01T00:00:00Z", author_id: "me" }], "", "me"), 0, "내 글 제외");
-      q(e, "#chat-fab").click();
-      e.w.SemisChat.setTab("team");
-      await tick();
-      ok(q(e, "#chat-badge").classList.contains("hidden"), "열람 후 배지 사라짐");
-      e.w.SemisChat.removeMsg("x1");
-      ok(!q(e, "#team-msgs").textContent.includes("회의 10시"), "삭제 반영");
-    });
-
-    await ta("CH05 세미 질문 → Edge 호출(토큰·역할·이력) + 답변 서식 렌더 + 새 대화", async () => {
-      const st = makeChatFetch();
-      st.edgeReply = "이번 주 일정은 **2건**이에요!\n- 회의\n- 점검";
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "hq");
-      await tick();
-      await e.w.SemisChat.askSemi("이번 주 일정 알려줘");
-      const call = st.calls.find(c => c.url.includes("semi-chat"));
-      ok(call, "Edge 호출");
-      ok(/^[0-9a-f]{64}$/.test(call.headers["x-semis-token"] || ""), "세션 토큰 헤더");
-      ok(!("t" in call.body) && !("user" in call.body), "본문에 토큰·사용자 정보 없음(서버가 세션으로 판단)");
-      eq(e.w.SemisChat.EDGE_TOKEN, undefined, "코드 내장 토큰 없음");
-      eq(call.body.messages[call.body.messages.length - 1].content, "이번 주 일정 알려줘", "질문 전달");
-      const bubbles = qa(e, "#semi-msgs .semi-bubble");
-      const last = bubbles[bubbles.length - 1];
-      ok(last.innerHTML.includes("<b>2건</b>"), "굵게 렌더");
-      ok(last.innerHTML.includes("• 회의"), "불릿 렌더");
-      ok(e.w.sessionStorage.getItem("semis2:semiConv:thq"), "세션 이력 저장");
-      e.w.SemisChat.resetSemi();
-      ok(!e.w.sessionStorage.getItem("semis2:semiConv:thq"), "새 대화 초기화");
-    });
-
-    t("CH06 mdLite — HTML 전면 이스케이프(XSS 차단) + 서식 유지", () => {
-      const e = makeEnv({ boot: false });
-      const out = e.w.SemisChat.mdLite('<img src=x onerror=alert(1)> **굵게** `코드`');
-      ok(!out.includes("<img"), "태그 이스케이프");
-      ok(out.includes("&lt;img"), "엔티티 변환");
-      ok(out.includes("<b>굵게</b>") && out.includes("<code>코드</code>"), "서식 유지");
-    });
-
-    await ta("CH07 Esc 닫기(모달 우선) + 재로그인 멱등(위젯 1개)", async () => {
-      const st = makeChatFetch();
-      const e = makeEnv({ fetch: st.fetch });
-      loginAs(e, "manager");
-      await tick();
-      q(e, "#chat-fab").click();
-      ok(!q(e, "#chat-panel").classList.contains("hidden"), "열림");
-      e.S.openModal("<p>모달</p>");
-      e.w.document.dispatchEvent(new e.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      ok(!q(e, "#chat-panel").classList.contains("hidden"), "모달이 열려 있으면 패널 유지");
-      e.w.document.dispatchEvent(new e.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      ok(q(e, "#chat-panel").classList.contains("hidden"), "Esc로 패널 닫힘");
-      loginAs(e, "hq");
-      await tick();
-      eq(qa(e, "#chat-fab").length, 1, "FAB 중복 없음");
-      eq(qa(e, "#chat-root").length, 1, "root 중복 없음");
-    });
-
-    t("CH08 자원 등록 — index.html 스크립트 · enterApp 연동 · CSS · 인쇄 숨김", () => {
-      const html = read("index.html");
-      ok(/<script src="js\/chat\.js\?v=[\d.]+"( defer)?><\/script>/.test(html), "chat.js 스크립트 등록");
-      ok(/window\.SemisChat\.onLogin\(\)/.test(read("js/app.js")), "enterApp 연동");
-      const css = read("css/main.css");
-      ok(/\.chat-fab\s*\{/.test(css) && /\.chat-panel\s*\{/.test(css), "CSS 등록");
-      ok(/@media print \{ \.chat-root/.test(css), "인쇄 시 숨김");
-    });
-  }
+    ok(/semis_store_history/.test(sql), "되돌리기 안내");
+    ok(!/https?:\/\//.test(sql.replace(/^--.*$/gm, "")), "주소 · 자료 값은 넣지 않음");
+  });
 
 
   /* ══════════ [GD] 안내 콘텐츠 3종 (v2.36) ══════════ */
   t("GD01 마이그레이션 — 구 링크 메뉴 → 내부 모듈 (seclevel/iosa/pass-docs)", () => {
-    const e = makeEnv();
+    const e = makeEnv({ preData: legacyData() });
     const M = e.S.data.menus;
     const mod = (id) => M.find(m => m.type === "module" && m.module === id);
     ok(mod("seclevel"), "seclevel 모듈 메뉴");
@@ -10201,7 +10149,7 @@ function makeFetchStub(server) {
       return f;
     }
     t("FL01 메뉴 자동 삽입: 대시보드 다음 · 전체 열람 · 멱등 · 넓은 화면", () => {
-      const e = makeEnv();
+      const e = makeEnv({ preData: legacyData() });
       const d = e.S.data;
       const fm = d.menus.find(m => m.type === "module" && m.module === "flight");
       ok(fm, "운항 현황 메뉴");

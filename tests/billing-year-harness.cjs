@@ -8,7 +8,7 @@ const fs = require("fs");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const HTML = read("index.html");
-const files = ["app.js","modules.js","calendar.js","inspection.js","carcap.js","contracts.js","branches.js","passes.js","equipment.js","training.js","certs.js","regulations.js","officers.js","seclevel.js","iosa.js","passdocs.js","policy.js","contacts.js","billing.js","council.js","vault.js","cares.js","news.js","chat.js","search.js","kpi.js","sync.js"];
+const files = ["app.js","modules.js","calendar.js","inspection.js","carcap.js","contracts.js","branches.js","passes.js","equipment.js","training.js","certs.js","regulations.js","officers.js","seclevel.js","iosa.js","passdocs.js","policy.js","contacts.js","billing.js","council.js","vault.js","cares.js","news.js","search.js","kpi.js","sync.js"];
 const src = files.map(f => read("js/" + f)).join("\n;");
 const vc = new VirtualConsole();
 const dom = new JSDOM(HTML, { url: "https://semis.test/", runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });

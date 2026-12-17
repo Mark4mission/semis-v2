@@ -6,7 +6,7 @@
 
 const SeMIS = (() => {
 
-  const VERSION = "2.57.3";
+  const VERSION = "2.58.0";
   /* v2.53: 데이터 사본은 이 탭의 sessionStorage 에만 둔다(탭을 닫거나 로그아웃하면 사라짐).
      화면 설정(LS_UI)만 localStorage. */
   const LS_DATA = "semis2:data";
@@ -96,7 +96,7 @@ const SeMIS = (() => {
   /* v2.48: 제조사·기술지원 업체 공통 접근 범위 (뉴원S&T = ETD 제조사, 고장/수리 지원 등).
      운영·유지보수 업체와 같은 협업 메뉴(규정·장비·협의회)를 편집 권한으로 열되,
      대금 청구를 직접 하지 않으므로 billing 라우트 제외 + confid:false 로
-     대외비(유지보수 계약·비용·구입가)를 화면·검색·세미(AI) 전 경로에서 차단.
+     대외비(유지보수 계약·비용·구입가)를 화면·검색 전 경로에서 차단.
      같은 성격의 업체가 늘면 VENDOR_ACCESS 에 이 프리셋으로 한 줄만 추가하면 된다. */
   const VENDOR_MFG_ACCESS = {
     routes: ["regs-intl", "equipment", "council"],
@@ -157,78 +157,72 @@ const SeMIS = (() => {
     return levelSorted().find(e => e.date > todayStr()) || null;
   }
 
-  /* ─────────── 기본 메뉴 시드 (기존 kjsemis 사이트 이관) ─────────── */
+  /* ─────────── 기본 메뉴 시드 ───────────
+     v2.58 재구성 — SeMIS의 목적(규정 · 절차의 기준 + 본사 항공보안파트 업무) 순서로 묶는다.
+       상단: 대시보드 · 일정관리 · 운항 현황
+       그룹: 파트 업무 → 규정 · 기준 → SSI · 보안서약 → 보안 점검 → 조직 · 지점 → 출입증
+             → 보안장비 → 비정상 상황 → 참고 / 링크
+       하단: 암호 관리 · 시스템 설정
+     - 구 kjsemis(구글 사이트) 링크 메뉴는 운영에서 지운 그대로 시드에서도 뺐다.
+     - 등록 자료가 없는 '출입증 관리' · '보안교육 관리'는 숨김(hidden)으로 둔다
+       (기능 · 자료는 그대로 — 시스템 설정 › 메뉴 관리의 👁 로 다시 표시).
+     운영 메뉴는 공용 DB의 "menus" 가 원본이고, 이 시드는 새 DB · 첫 화면용 기본값이다. */
   function defaultMenus() {
     let seq = 0;
     const g  = (id, label) => ({ id, seq: seq++, type: "group",  label });
     const m  = (id, label, icon, module, vis, parent) => ({ id, seq: seq++, type: "module", label, icon, module, vis: vis || "all", parent: parent || null });
     const lk = (id, label, icon, url, parent, opts) => Object.assign({ id, seq: seq++, type: "link", label, icon, url, vis: "all", parent: parent || null }, opts || {});
+    const hide = (mn) => Object.assign(mn, { hidden: true });
     return [
       m("dashboard", "대시보드", "🏠", "dashboard"),
       m("schedule", "일정관리", "📅", "schedule", "mgr"),
-      m("minutes", "회의록 게시판", "🗒️", "minutes", "mgr"),
-      m("kpi", "KPI 현황", "📈", "kpi", "hq"),
+      m("flight", "운항 현황", "✈️", "flight"),
 
-      g("grp-level", "항공보안등급"),
-      m("seclevel", "국가 보안등급 소개", "📖", "seclevel", "all", "grp-level"),
-      lk("lvl-now", "보안등급 현황 [현재]", "✅", "https://docs.google.com/document/d/1Fvsi7bcOofgXNv7PA5gPF4USuFAJ1JtLWrAApNY4BDM/edit?usp=sharing", "grp-level", { quick: true }),
+      g("grp-work", "파트 업무"),
+      m("kpi", "KPI 현황", "📈", "kpi", "hq", "grp-work"),
+      m("minutes", "회의록 게시판", "🗒️", "minutes", "mgr", "grp-work"),
 
-      g("grp-rule", "규정 / 인허가"),
-      m("regs-intl", "국제/국가 보안규정", "🌐", "regs-intl", "all", "grp-rule"),
+      g("grp-rule", "규정 · 기준"),
+      m("policy", "에어제타 보안정책", "🛡️", "policy", "all", "grp-rule"),
       m("regs-own", "자체 보안규정", "📘", "regs-own", "all", "grp-rule"),
+      m("regs-intl", "국제/국가 보안규정", "🌐", "regs-intl", "all", "grp-rule"),
       m("iosa", "IOSA (국제 인허가)", "🏅", "iosa", "all", "grp-rule"),
-      lk("rule-intl", "국제/국가 보안규정 (구버전)", "🌐", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/%EA%B5%AD%EC%A0%9C%EA%B5%AD%EA%B0%80-%EB%B3%B4%EC%95%88%EA%B7%9C%EC%A0%95", "grp-rule"),
-      lk("rule-own", "자체 보안규정 (구버전)", "📘", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/%EC%9E%90%EC%B2%B4-%EB%B3%B4%EC%95%88%EA%B7%9C%EC%A0%95", "grp-rule"),
-      lk("rule-iosa", "IOSA 자료실 (구버전)", "🏅", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/iosa%EA%B5%AD%EC%A0%9C-%EC%9D%B8%ED%97%88%EA%B0%80", "grp-rule", { vis: "mgr" }),
-      m("ssi", "비밀 취급 / SSI", "㊙️", "ssi", "hq", "grp-rule"),
-      lk("rule-ssi", "비밀 취급 / SSI (구버전)", "㊙️", "https://sites.google.com/view/kjsemis/%EA%B7%9C%EC%A0%95%EC%9D%B8%ED%97%88%EA%B0%80/%EB%B9%84%EB%B0%80-%EC%B7%A8%EA%B8%89ssi", "grp-rule", { vis: "mgr" }),
+      m("seclevel", "국가 보안등급 소개", "📖", "seclevel", "all", "grp-rule"),
 
-      g("grp-branch", "지점 / 협력업체"),
-      m("branches", "지점 관리", "🌍", "branches", "mgr", "grp-branch"),
-      m("contracts-mgmt", "계약서 관리", "💼", "contracts-mgmt", "hq", "grp-branch"),
-      lk("br-sys", "지점보안시스템", "💻", "https://sites.google.com/view/kjsemis/%EC%A7%80%EC%A0%90%ED%98%91%EB%A0%A5%EC%97%85%EC%B2%B4/%EC%A7%80%EC%A0%90%EB%B3%B4%EC%95%88%EC%8B%9C%EC%8A%A4%ED%85%9C", "grp-branch", { quick: true }),
-      lk("br-contract", "계약서 관리 (구버전)", "💼", "https://sites.google.com/view/kjsemis/%EC%A7%80%EC%A0%90%ED%98%91%EB%A0%A5%EC%97%85%EC%B2%B4/%EA%B3%84%EC%95%BD%EC%84%9C-%EA%B4%80%EB%A6%AC", "grp-branch", { vis: "mgr" }),
-      m("supervisors", "보안감독자 현황", "👥", "supervisors", "mgr", "grp-branch"),
-      m("stn-officers", "지점 보안담당자", "🛫", "stn-officers", "mgr", "grp-branch"),
+      g("grp-ssi", "SSI · 보안서약"),
+      m("ssi", "비밀 취급 / SSI", "㊙️", "ssi", "hq", "grp-ssi"),
+      lk("ref-agreement", "보안 서약서", "✍️", "https://semis.pe.kr/pledge.html", "grp-ssi"),
 
       g("grp-inspect", "보안 점검"),
       m("insp-mgmt", "보안점검 일정관리", "🕵️", "inspection", "mgr", "grp-inspect"),
       m("insp-car", "부적합·시정조치 (CAR)", "📋", "carcap", "hq", "grp-inspect"),
-      lk("insp-plan", "보안점검 일정 (구버전)", "🗓️", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A0%90%EA%B2%80/%EB%B3%B4%EC%95%88%EC%A0%90%EA%B2%80-%EC%9D%BC%EC%A0%95", "grp-inspect"),
-      lk("insp-cabin", "기내 보안점검", "✈️", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A0%90%EA%B2%80/%EC%A0%90%EA%B2%80%EA%B8%B0%EB%A1%9D-%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/%EA%B8%B0%EB%82%B4-%EB%B3%B4%EC%95%88%EC%A0%90%EA%B2%80", "grp-inspect"),
-      lk("insp-daily", "일일 보안점검", "🙆", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A0%90%EA%B2%80/%EC%A0%90%EA%B2%80%EA%B8%B0%EB%A1%9D-%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/%EC%9D%BC%EC%9D%BC-%EB%B3%B4%EC%95%88%EC%A0%90%EA%B2%80", "grp-inspect"),
+
+      g("grp-branch", "조직 · 지점"),
+      m("branches", "지점 관리", "🌍", "branches", "mgr", "grp-branch"),
+      m("stn-officers", "지점 보안담당자", "🛫", "stn-officers", "mgr", "grp-branch"),
+      m("supervisors", "보안감독자 현황", "👥", "supervisors", "mgr", "grp-branch"),
+      m("certs", "교육 이수증 관리", "🎖", "certs", "mgr", "grp-branch"),
+      m("contracts-mgmt", "계약서 관리", "💼", "contracts-mgmt", "hq", "grp-branch"),
+      hide(m("training", "보안교육 관리", "🎓", "training", "mgr", "grp-branch")),
 
       g("grp-pass", "출입증"),
-      m("passes", "출입증 관리", "🪪", "passes", "mgr", "grp-pass"),
       m("pass-docs", "출입증 신청 서류", "📋", "pass-docs", "all", "grp-pass"),
-      lk("pass-mgmt", "출입증 관리 (구버전)", "🪪", "https://sites.google.com/view/kjsemis/%EC%B6%9C%EC%9E%85%EC%A6%9D%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84/%EC%B6%9C%EC%9E%85%EC%A6%9D-%EA%B4%80%EB%A6%AC", "grp-pass"),
+      hide(m("passes", "출입증 관리", "🪪", "passes", "mgr", "grp-pass")),
 
       g("grp-equip", "보안장비"),
       m("equipment", "보안장비 유지관리", "🔧", "equipment", "mgr", "grp-equip"),
       m("council", "보안장비 협의회", "🤝", "council", "mgr", "grp-equip"),
       m("billing", "대금 청구 관리", "🧾", "billing", "hq", "grp-equip"),
-      lk("equip-mgmt", "보안장비 관리 (구버전)", "🔧", "https://sites.google.com/view/kjsemis/%EC%B6%9C%EC%9E%85%EC%A6%9D%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84/%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84-%EA%B4%80%EB%A6%AC", "grp-equip"),
-      lk("equip-council", "보안장비 협의체 (구버전)", "🤝", "https://sites.google.com/view/kjsemis/%EC%B6%9C%EC%9E%85%EC%A6%9D%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84/%EB%B3%B4%EC%95%88%EC%9E%A5%EB%B9%84-%ED%98%91%EC%9D%98%EC%B2%B4", "grp-equip"),
-
-      g("grp-edu", "보안 증진"),
-      m("training", "보안교육 관리", "🎓", "training", "mgr", "grp-edu"),
-      m("certs", "교육 이수증 관리", "🎖", "certs", "mgr", "grp-edu"),
-      lk("edu-training", "보안 교육 (구버전)", "🎓", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A6%9D%EC%A7%84/%EB%B3%B4%EC%95%88-%EA%B5%90%EC%9C%A1", "grp-edu"),
-      lk("edu-campaign", "보안 캠페인", "📣", "https://sites.google.com/view/kjsemis/%EB%B3%B4%EC%95%88-%EC%A6%9D%EC%A7%84/%EB%B3%B4%EC%95%88-%EC%BA%A0%ED%8E%98%EC%9D%B8", "grp-edu"),
 
       g("grp-abnormal", "비정상 상황"),
       Object.assign(m("contacts", "보고체계 연락망", "☎️", "contacts", "mgr", "grp-abnormal"), { quick: true }),
-      lk("ab-contact", "보고체계 연락망 (구버전)", "☎️", "https://docs.google.com/spreadsheets/d/1DpNibLZVClfEDjNsKZR-LkXWX5SvE1jlM8JsubD_aIM/edit?usp=sharing", "grp-abnormal", { quick: true }),
       lk("ab-munjasin", "문자의 신 (보안동보)", "📨", "https://www.munjasin.co.kr/", "grp-abnormal", { quick: true }),
       lk("ab-guide", "문자의 신 이용 안내", "📖", "https://sites.google.com/view/kjsemis/%EB%B9%84%EC%A0%95%EC%83%81-%EC%83%81%ED%99%A9/%EB%AC%B8%EC%9E%90%EC%9D%98-%EC%8B%A0-%EB%B3%B4%EA%B3%A0-%EB%B0%A9%EB%B2%95-%EC%95%88%EB%82%B4", "grp-abnormal"),
 
       g("grp-ref", "참고 / 링크"),
-      m("policy", "에어제타 보안정책", "🛡️", "policy", "all", "grp-ref"),
-      lk("ref-policy", "에어제타 보안정책 (구버전)", "🛡️", "https://drive.google.com/file/d/15V_aIYU9gB6nCp9AYQPE3kxePisQ2vJV/view?usp=sharing", "grp-ref"),
-      lk("ref-agreement", "보안 서약서", "✍️", "https://semis.pe.kr/pledge.html", "grp-ref"),
       lk("ref-drive", "SeMIS Drive", "🗂️", "https://drive.google.com/drive/folders/1KSKO1ioqb8I0s-kysIkkP4yb2SwURXTW?usp=drive_link", "grp-ref", { vis: "mgr" }),
-      lk("ref-legacy", "구버전 (kjsemis)", "🕰️", "https://sites.google.com/view/kjsemis/", "grp-ref"),
       lk("ref-boannews", "보안뉴스", "📰", "https://www.boannews.com/", "grp-ref"),
+      lk("ref-legacy", "구버전 (kjsemis)", "🕰️", "https://sites.google.com/view/kjsemis/", "grp-ref"),
 
       m("vault", "암호 관리", "🔐", "vault", "hq"),
       m("settings", "시스템 설정", "⚙️", "settings", "admin")
@@ -269,7 +263,6 @@ const SeMIS = (() => {
       certs: [],                      // v2.15: 교육 이수증 관리 (외부기관 보안책임자/감독자 등)
       certOpts: { roles: [], orgs: [] }, // v2.17: 이수증 선택지(과정/수료기관 — 사용자 관리, 빈 배열이면 normalize가 기본값 시드)
       billing: [],                    // v2.16: 대금 청구 (협력업체 월별 입력 — 프로에스콤/인씨스)
-      chatRooms: [],                  // v2.46: 팀 채팅 초대제 채팅방 [{id,name,members[],createdBy,created}]
       supervisors: seedSupervisors(),        // v2.34: 보안감독자 현황 (구글시트 이관)
       stationOfficers: seedStationOfficers(), // v2.34: 지점 보안담당자 (구글시트 이관)
       vault: { v: 1, members: [], data: null, updated: "" } // v2.9: 암호 관리 (암호문만 저장)
@@ -366,7 +359,8 @@ const SeMIS = (() => {
     // v2.52 이전 사본에 남은 계정 자료는 버린다(계정은 서버 전용)
     delete DATA.pwOverrides; delete DATA.userOverrides; delete DATA.customUsers;
     DATA.schedules = DATA.schedules || [];
-    if (!Array.isArray(DATA.chatRooms)) DATA.chatRooms = []; // v2.46: 초대제 채팅방
+    // v2.58: 세미 · 팀 채팅 위젯 폐지 — 이 탭 사본의 대화방 목록은 버린다(서버 자료는 그대로 둔다)
+    delete DATA.chatRooms;
     // 구버전 secLevel → levelHistory 마이그레이션
     if (!Array.isArray(DATA.levelHistory) || !DATA.levelHistory.length) {
       const old = DATA.secLevel;
@@ -480,9 +474,11 @@ const SeMIS = (() => {
     if (!Array.isArray(DATA.equipMaint.costs)) DATA.equipMaint.costs = [];
     if (!Array.isArray(DATA.trainings)) DATA.trainings = [];
     if (!Array.isArray(DATA.contracts)) DATA.contracts = [];
-    const ensureModuleMenu = (menuId, grpId, label, icon, moduleId, vis) => {
+    // grpIds: 그룹 id 하나 또는 후보 목록(앞에서부터 있는 그룹에 넣는다 — v2.58 재구성 전 · 후 구조 모두 대응)
+    const ensureModuleMenu = (menuId, grpIds, label, icon, moduleId, vis) => {
       if (DATA.menus.some(m => m && m.type === "module" && m.module === moduleId)) return;
-      const grp = DATA.menus.find(m => m && m.id === grpId && m.type === "group");
+      const grp = [].concat(grpIds).map(id => DATA.menus.find(m => m && m.id === id && m.type === "group")).find(Boolean);
+      const grpId = grp ? grp.id : null;
       const children = grp ? DATA.menus.filter(m => m && m.parent === grpId) : [];
       const seq = children.length ? Math.min.apply(null, children.map(c => c.seq || 0)) - 0.5
         : DATA.menus.reduce((mx, m) => Math.max(mx, (m && m.seq) || 0), 0) + 1;
@@ -492,7 +488,7 @@ const SeMIS = (() => {
     // 출입증(grp-pass) 최상단에 출입증 관리, 보안장비(grp-equip) 최상단에 보안장비 유지관리
     ensureModuleMenu("equipment", "grp-equip", "보안장비 유지관리", "🔧", "equipment", "mgr");
     ensureModuleMenu("passes", "grp-pass", "출입증 관리", "🪪", "passes", "mgr");
-    ensureModuleMenu("training", "grp-edu", "보안교육 관리", "🎓", "training", "mgr");
+    ensureModuleMenu("training", ["grp-edu", "grp-branch"], "보안교육 관리", "🎓", "training", "mgr");
     // 계약서 관리는 '지점 관리' 바로 다음 위치 (관리자 이상 전용)
     if (!DATA.menus.some(m => m && m.type === "module" && m.module === "contracts-mgmt")) {
       const brMenu = DATA.menus.find(m => m && m.type === "module" && m.module === "branches" && m.parent === "grp-branch");
@@ -539,11 +535,11 @@ const SeMIS = (() => {
       const mn = DATA.menus.find(m => m && m.id === id && m.type === "link");
       if (mn && mn.label === orig) mn.label = orig + " (구버전)";
     });
-    // v2.14: 보안정책 뷰어 — 데이터 보정 + 메뉴 자동 삽입(grp-ref 최상단) + 구링크 구분
+    // v2.14: 보안정책 뷰어 — 데이터 보정 + 메뉴 자동 삽입(규정 그룹 최상단 · 없으면 참고 그룹) + 구링크 구분
     if (!DATA.policy || typeof DATA.policy !== "object" || Array.isArray(DATA.policy)) DATA.policy = { ko: null, en: null };
     if (!("ko" in DATA.policy)) DATA.policy.ko = null;
     if (!("en" in DATA.policy)) DATA.policy.en = null;
-    ensureModuleMenu("policy", "grp-ref", "에어제타 보안정책", "🛡️", "policy", "all");
+    ensureModuleMenu("policy", ["grp-rule", "grp-ref"], "에어제타 보안정책", "🛡️", "policy", "all");
     {
       const mn = DATA.menus.find(m => m && m.id === "ref-policy" && m.type === "link");
       if (mn && mn.label === "에어제타 보안정책") mn.label = "에어제타 보안정책 (구버전)";
@@ -563,7 +559,7 @@ const SeMIS = (() => {
       const tr = DATA.menus.find(m => m && m.type === "module" && m.module === "training" && m.parent === "grp-edu");
       if (tr) DATA.menus.push({ id: "certs", seq: (tr.seq || 0) + 0.25, type: "module",
         label: "교육 이수증 관리", icon: "🎖", module: "certs", vis: "mgr", parent: "grp-edu" });
-      else ensureModuleMenu("certs", "grp-edu", "교육 이수증 관리", "🎖", "certs", "mgr");
+      else ensureModuleMenu("certs", ["grp-edu", "grp-branch"], "교육 이수증 관리", "🎖", "certs", "mgr");
     }
     // v2.17: 이수증 선택지(과정/수료기관) — 구조 보정 + 빈 목록이면 기본값 시드 (사용자 추가/삭제 가능)
     if (!DATA.certOpts || typeof DATA.certOpts !== "object" || Array.isArray(DATA.certOpts))
@@ -595,7 +591,7 @@ const SeMIS = (() => {
       const grpR = DATA.menus.find(m => m && m.id === "grp-rule" && m.type === "group");
       if (old) DATA.menus.push({ id: "ssi", seq: (old.seq || 0) - 0.05, type: "module", label: "비밀 취급 / SSI",
         icon: "㊙️", module: "ssi", vis: "hq", parent: old.parent || (grpR ? "grp-rule" : null) });
-      else ensureModuleMenu("ssi", "grp-rule", "비밀 취급 / SSI", "㊙️", "ssi", "hq");
+      else ensureModuleMenu("ssi", ["grp-ssi", "grp-rule"], "비밀 취급 / SSI", "㊙️", "ssi", "hq");
     }
     {
       const o = DATA.menus.find(m => m && m.id === "rule-ssi" && m.type === "link");
@@ -692,8 +688,8 @@ const SeMIS = (() => {
       if (!DATA.menus.some(m => m && m.type === "module" && m.module === "seclevel")) {
         const lv = DATA.menus.find(m => m && m.id === "lvl-intro");
         if (lv) DATA.menus.push({ id: "seclevel", seq: lv.seq || 0, type: "module",
-          label: "국가 보안등급 소개", icon: "📖", module: "seclevel", vis: "all", parent: "grp-level" });
-        else ensureModuleMenu("seclevel", "grp-level", "국가 보안등급 소개", "📖", "seclevel", "all");
+          label: "국가 보안등급 소개", icon: "📖", module: "seclevel", vis: "all", parent: lv.parent || "grp-level" });
+        else ensureModuleMenu("seclevel", ["grp-level", "grp-rule"], "국가 보안등급 소개", "📖", "seclevel", "all");
       }
       DATA.menus = DATA.menus.filter(m => !(m && m.type === "link" && m.id === "lvl-intro"));
 
@@ -764,22 +760,11 @@ const SeMIS = (() => {
      이 앱은 로그인 응답의 사용자 정보만 들고, 데이터 권한은 서버가 강제한다(semis_v2_pull/push).
      토큰·권한 정보는 이 탭의 sessionStorage(SemisSync.auth)에만 있다. */
   let currentUser = null;
-  let accountsCache = [];          // 시스템 설정 › 사용자 탭 · 채팅방 구성원 선택이 서버에서 받아 둔 목록
+  let accountsCache = [];          // 시스템 설정 › 사용자 탭이 서버에서 받아 둔 목록
   let relogin = null;              // 세션 만료 뒤 다시 로그인 중 { owner }
   function allUsers() { return accountsCache.slice(); }
   function setAccounts(list) { accountsCache = Array.isArray(list) ? list.slice() : []; }
   const Auth = () => (typeof window !== "undefined" && window.SemisSync && window.SemisSync.auth) || null;
-  /* 계정 명단(이름·권한만) — 항공보안HQ 이상. 채팅방 구성원 선택 등 */
-  async function loadDirectory() {
-    const S = typeof window !== "undefined" ? window.SemisSync : null;
-    if (!S || !S.rpc) return allUsers();
-    try {
-      const d = await S.rpc("semis_v2_directory", {});
-      if (d && d.ok && Array.isArray(d.users)) setAccounts(d.users);
-    } catch (e) { /* 오프라인 — 받아 둔 목록 사용 */ }
-    return allUsers();
-  }
-
   function userFrom(d) {
     const u = d && d.user;
     if (!u) return null;
@@ -1369,10 +1354,6 @@ const SeMIS = (() => {
     renderHeader();
     renderNav();
     renderView();
-    // v2.35: 세미·팀 채팅 위젯 — 내부 계정만 표시 (vendor/signer는 위젯이 자체 차단)
-    if (typeof window !== "undefined" && window.SemisChat) {
-      try { window.SemisChat.onLogin(); } catch (e) { /* 위젯 오류가 앱을 막지 않도록 */ }
-    }
   }
 
   /* 로그인 직후 — 화면 진입 · 동기화 · 파일 주소 변환 시작 */
@@ -1516,7 +1497,7 @@ const SeMIS = (() => {
     get data() { return DATA; },
     save, load, onSave, saveSilent, normalizeData,
     get user() { return currentUser; },
-    allUsers, setAccounts, loadDirectory, isAdmin, roleRank, canEdit, canDelete, canConfid, canSee, navVisible, menuHidden, canHide,
+    allUsers, setAccounts, isAdmin, roleRank, canEdit, canDelete, canConfid, canSee, navVisible, menuHidden, canHide,
     VENDOR_ACCESS, vendorAccess, vendorHome,
     pwHash, sha256, signCodeFor, signCodeFromHash, signUrlFor, signSubmit, councilSign,
     sessionLost, sessionUpdated, devSession, restoreSession, login, enterApp,

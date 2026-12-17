@@ -26,7 +26,7 @@
   const FN_FILES = SUPA_URL + "/functions/v1/semis-files";
   const CHANNEL = "semis-sync";
 
-  const SYNC_KEYS = ["menus", "notices", "schedules", "minutes", "minuteFolders", "levelHistory", "gcal", "inspections", "contacts", "branches", "passes", "passOwners", "equipment", "equipMaint", "trainings", "contracts", "regulations", "policy", "certs", "certOpts", "billing", "vault", "kpis", "council", "cars", "carCfg", "supervisors", "stationOfficers", "chatRooms"];
+  const SYNC_KEYS = ["menus", "notices", "schedules", "minutes", "minuteFolders", "levelHistory", "gcal", "inspections", "contacts", "branches", "passes", "passOwners", "equipment", "equipMaint", "trainings", "contracts", "regulations", "policy", "certs", "certOpts", "billing", "vault", "kpis", "council", "cars", "carCfg", "supervisors", "stationOfficers"];
   /* 탭 세션 저장소 — 로그인 토큰 · 권한 · 미전송 목록은 탭을 닫으면 사라진다 */
   const SS_TOKEN = "semis2:tok";
   const SS_ME = "semis2:me";
@@ -458,7 +458,7 @@
     if (String(p.by || "").replace(/^.*\//, "") === CLIENT_ID) return;   // 내가 보낸 변경
     queueRemote(key);
   }
-  /* 실시간 연결(팀 채팅도 같은 연결을 쓴다) */
+  /* 실시간 연결 */
   function rtClient() {
     if (typeof window === "undefined" || !window.supabase || !window.supabase.createClient) return null;
     if (!realtimeClient) realtimeClient = window.supabase.createClient(SUPA_URL, SUPA_KEY,
