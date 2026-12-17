@@ -28,6 +28,7 @@ SeMIS_v2/
 ├── supabase/functions/  # semis-files · semis-ics · semis-news (Edge Functions)
 ├── tools/sql/semis-v2-security.sql  # 서버 보안 참조 SQL (계정·세션·권한표·RPC)
 ├── tools/sql/menus-v2.58.sql        # 운영 메뉴 재구성 1회 반영 기록 (v2.58)
+├── tools/sql/menus-v2.58.1.sql      # 회의록 게시판 숨김 1회 반영 기록 (v2.58.1)
 └── tests/
     └── run-tests.cjs # jsdom 테스트 스위트 (116건, CommonJS)
 ```
@@ -151,7 +152,7 @@ SeMIS_v2/
 | 순서 | 묶음 | 메뉴 |
 |---|---|---|
 | 맨 위 | (단독) | 대시보드 · 일정관리 · 운항 현황 |
-| 1 | 파트 업무 | KPI 현황 · 회의록 게시판 |
+| 1 | 파트 업무 | KPI 현황 · (숨김) 회의록 게시판 |
 | 2 | 규정 · 기준 | 에어제타 보안정책 · 자체 보안규정 · 국제/국가 보안규정 · IOSA · 국가 보안등급 소개 |
 | 3 | SSI · 보안서약 | 비밀 취급 / SSI · 보안 서약서(작성 화면 링크) |
 | 4 | 보안 점검 | 보안점검 일정관리 · 부적합·시정조치 (CAR) |
@@ -162,11 +163,12 @@ SeMIS_v2/
 | 9 | 참고 / 링크 | 외부 링크 |
 | 맨 아래 | (단독) | 암호 관리 · 시스템 설정 |
 
-- **숨김 2건**: 출입증 관리 · 보안교육 관리는 등록 자료가 0건이라 화면에서만 숨겼다(v2.51 숨기기). 기능 · 주소 · 자료 구조는 그대로이고 시스템 설정 › 메뉴 관리의 👁 버튼으로 되살린다. 숨긴 모듈은 대시보드 만료 집계에서도 빠진다.
+- **숨김 3건**: 출입증 관리 · 보안교육 관리는 등록 자료가 0건이라 화면에서만 숨겼다(v2.51 숨기기). 회의록 게시판(2026-08 이후 1건)도 Mark 결정으로 숨겼다(v2.58.1, 운영 반영 `tools/sql/menus-v2.58.1.sql`). 기능 · 주소 · 자료 구조는 그대로이고 시스템 설정 › 메뉴 관리의 👁 버튼으로 되살린다. 숨긴 모듈은 대시보드 만료 집계 · 통합 검색에서도 빠진다. 협의회 QR 안내문 인쇄는 회의록 모듈(`SemisMinutes.printQrSheet`)을 그대로 쓰므로 `js/minutes.js` 는 지우지 않는다. 두 모듈의 코드 제거는 "당분간 숨김 유지"(Mark, 2026-12-18).
 - **권한(vis)은 바꾸지 않았다.** 묶음 이름 · 순서 · 소속만 바꿨다.
 - 운영 자료(`semis_store` 의 `menus`)는 `tools/sql/menus-v2.58.sql` 로 1회 반영했다. 관리자가 추가한 링크 메뉴는 이름 · 주소를 그대로 두고 묶음만 옮겼다. 코드 기본값(`defaultMenus`)은 새 설치 · 초기화 때만 쓰인다.
 - 모듈 메뉴가 지워졌을 때 다시 넣는 보정(`ensureModuleMenu`)은 옛 묶음(grp-edu · grp-level)이 있으면 거기에, 없으면 새 묶음에 넣는다.
-- **세미 · 팀 채팅 위젯 폐지**: `js/chat.js` · Edge Function 원본 `semi-chat` · 관련 CSS · 동기화 항목(`chatRooms`)을 뺐다. 서버의 `chat_messages` 표와 `chatRooms` 자료는 지우지 않았다(삭제는 Mark 확인 후).
+- **세미 · 팀 채팅 위젯 폐지**: `js/chat.js` · Edge Function 원본 `semi-chat` · 관련 CSS · 동기화 항목(`chatRooms`)을 뺐다. 2026-12-18 Mark 확인으로 `chat_messages` 3건을 지우고 `chatRooms` 를 빈 목록으로 비웠다(직전 값은 변경 이력 90일). 표 구조와 배포된 Edge Function `semi-chat`(세션 토큰 필수라 익명 호출 불가)은 남아 있다 — 함수 삭제는 Supabase 대시보드 › Edge Functions 에서.
+- **사용 안내서** `docs/user-guide/`(HTML 원본 + PDF 10쪽)를 v2.58 기준으로 개정했다(2026-12): 세미 안내 삭제, 8쪽 → 협의회 · QR 서명 · 보안서약, 9쪽 메뉴표 → 운영 권한 기준, 10쪽 → 통합 검색. PDF 는 컨테이너 Chromium(한글 WenQuanYi 글꼴)으로 만들었다. Mac 에서 Chrome 으로 `user-guide.html` 을 열어 A4 · 배경 그래픽 켜고 PDF 저장하면 Mac 글꼴판이 된다.
 
 ## 메뉴 숨기기 (v2.51) — 권한과 별개
 

@@ -6,7 +6,7 @@
 
 const SeMIS = (() => {
 
-  const VERSION = "2.58.0";
+  const VERSION = "2.58.1";
   /* v2.53: 데이터 사본은 이 탭의 sessionStorage 에만 둔다(탭을 닫거나 로그아웃하면 사라짐).
      화면 설정(LS_UI)만 localStorage. */
   const LS_DATA = "semis2:data";
@@ -164,8 +164,8 @@ const SeMIS = (() => {
              → 보안장비 → 비정상 상황 → 참고 / 링크
        하단: 암호 관리 · 시스템 설정
      - 구 kjsemis(구글 사이트) 링크 메뉴는 운영에서 지운 그대로 시드에서도 뺐다.
-     - 등록 자료가 없는 '출입증 관리' · '보안교육 관리'는 숨김(hidden)으로 둔다
-       (기능 · 자료는 그대로 — 시스템 설정 › 메뉴 관리의 👁 로 다시 표시).
+     - 등록 자료가 없는 '출입증 관리' · '보안교육 관리'와, 거의 쓰지 않는 '회의록 게시판'(v2.58.1)은
+       숨김(hidden)으로 둔다 (기능 · 자료는 그대로 — 시스템 설정 › 메뉴 관리의 👁 로 다시 표시).
      운영 메뉴는 공용 DB의 "menus" 가 원본이고, 이 시드는 새 DB · 첫 화면용 기본값이다. */
   function defaultMenus() {
     let seq = 0;
@@ -180,7 +180,7 @@ const SeMIS = (() => {
 
       g("grp-work", "파트 업무"),
       m("kpi", "KPI 현황", "📈", "kpi", "hq", "grp-work"),
-      m("minutes", "회의록 게시판", "🗒️", "minutes", "mgr", "grp-work"),
+      hide(m("minutes", "회의록 게시판", "🗒️", "minutes", "mgr", "grp-work")),
 
       g("grp-rule", "규정 · 기준"),
       m("policy", "에어제타 보안정책", "🛡️", "policy", "all", "grp-rule"),
