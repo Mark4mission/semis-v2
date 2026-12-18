@@ -3584,6 +3584,87 @@ function makeFetchStub(server) {
     ok(box2.includes("만료임박계약"), "다른 항목은 그대로");
   });
 
+  /* ── [DH] 숨긴 메뉴 ↔ 대시보드 카드 · 요약 (v2.58.2) ── */
+  const hideMod = (env, mod, on) => {
+    const mn = env.S.data.menus.find(m => m.type === "module" && m.module === mod);
+    if (on === false) delete mn.hidden; else mn.hidden = true;
+    env.S.renderView();
+  };
+  const DH_CARDS = [["equipment", "#equip-box"], ["inspection", "#insp-box"], ["carcap", "#car-box"],
+    ["certs", "#certs-box"], ["schedule", "#upcoming-box"], ["kpi", "#kpi-box"]];
+  t("DH01 메뉴를 숨기면 그 메뉴의 카드만 대시보드에서 빠진다 (관리자 포함) · 해제하면 복귀", () => {
+    const e = makeEnv(); loginAs(e, "admin");
+    go(e, "dashboard");
+    DH_CARDS.forEach(([mod, sel]) => ok(q(e, sel), mod + " 카드 기본 표시"));
+    DH_CARDS.forEach(([mod, sel]) => {
+      hideMod(e, mod);
+      ok(!q(e, sel), mod + " 숨김 → 카드 없음");
+      DH_CARDS.filter(c => c[0] !== mod).forEach(c => ok(q(e, c[1]), mod + " 숨김 → " + c[0] + " 카드는 그대로"));
+      hideMod(e, mod, false);
+      ok(q(e, sel), mod + " 숨김 해제 → 카드 복귀");
+    });
+    ok(q(e, "#notice-list") && q(e, "#level-box") && q(e, ".quick-links") && q(e, "#expiry-box"), "나머지 카드는 그대로");
+  });
+  t("DH02 묶음을 숨기면 하위 메뉴의 카드도 빠진다 · 메뉴가 없는 카드는 대상이 아니다", () => {
+    const e = makeEnv(); loginAs(e, "admin");
+    e.S.data.menus.find(m => m.id === "grp-inspect").hidden = true;
+    go(e, "dashboard");
+    ok(!q(e, "#insp-box") && !q(e, "#car-box"), "보안 점검 묶음 숨김 → 점검 · CAR 카드 없음");
+    ok(q(e, "#upcoming-box") && q(e, "#kpi-box") && q(e, "#equip-box"), "다른 카드는 그대로");
+    hideMod(e, "seclevel");
+    ok(q(e, "#level-box") && q(e, "#notice-list") && q(e, "#cares-box"), "공지 · 보안등급 · 환경센서는 메뉴와 무관");
+  });
+  t("DH03 상단 요약: 숨긴 메뉴의 타일 제외 · 남는 타일이 없으면 요약 띠도 없음", () => {
+    const e = makeEnv(); loginAs(e, "admin");
+    go(e, "dashboard");
+    const labels = () => qa(e, ".ds-brief .ds-stat span").map(x => x.textContent).join("|");
+    const gos = () => qa(e, ".ds-brief [data-dash-go]").map(x => x.dataset.dashGo);
+    ok(/7일 내 일정/.test(labels()) && /점검 완료/.test(labels()) && /CAR 기한 경과/.test(labels())
+      && /CAR 진행 중/.test(labels()) && /만료 도래/.test(labels()), "기본 타일 5개");
+    hideMod(e, "schedule");
+    ok(!/7일 내 일정/.test(labels()) && /점검 완료/.test(labels()), "일정관리 숨김 → 일정 타일만 제외");
+    hideMod(e, "inspection");
+    ok(!/점검 완료/.test(labels()) && /CAR 기한 경과/.test(labels()), "보안점검 숨김 → 점검 타일 제외");
+    hideMod(e, "carcap");
+    ok(!/CAR/.test(labels()) && /만료 도래/.test(labels()), "CAR 숨김 → CAR 타일 2개 제외");
+    ok(gos().every(r => !["schedule", "inspection", "carcap"].includes(r)), "숨긴 메뉴로 가는 타일 없음");
+    ["contracts-mgmt", "equipment", "certs"].forEach(mod => hideMod(e, mod));   // 출입증 관리는 기본 숨김
+    ok(!q(e, ".ds-brief"), "타일이 하나도 없으면 요약 띠 없음");
+    ok(!q(e, "#expiry-box"), "만료 대상 메뉴를 모두 숨기면 만료 카드도 없음");
+    hideMod(e, "certs", false);
+    ok(/만료 도래/.test(labels()) && q(e, "#expiry-box"), "대상 메뉴가 하나라도 보이면 복귀");
+    eq(gos().join(","), "certs", "빈 목록일 때 이동 대상 = 보이는 메뉴");
+  });
+  t("DH04 만료 · 점검 도래: 계약 · 장비 · 이수증 항목도 메뉴 숨김을 따른다", () => {
+    const e = makeEnv(); loginAs(e, "hq");
+    e.S.data.contracts = [{ id: "c1", name: "만료임박계약", party: "", category: "기타", start: "", end: shiftDay(20), amount: "", owner: "", autoRenew: false, fileUrl: "", status: "유효", note: "" }];
+    e.S.data.equipment = [{ id: "q1", type: "ETD(폭발물흔적)", name: "내용연수장비", serial: "", location: "", vendor: "", mfgDate: "2021-01-01", installed: "", status: "정상", logs: [], note: "" }];
+    e.S.data.certs = [{ id: "ct1", name: "김이수", role: "보안감독자", kind: "정기", dept: "", date: "", expire: shiftDay(10) }];
+    go(e, "dashboard");
+    const box = () => q(e, "#expiry-box").textContent;
+    ok(box().includes("만료임박계약") && box().includes("내용연수장비") && box().includes("김이수"), "기본: 세 항목 표시");
+    hideMod(e, "contracts-mgmt");
+    ok(!box().includes("만료임박계약") && box().includes("내용연수장비") && box().includes("김이수"), "계약서 관리 숨김");
+    hideMod(e, "equipment");
+    ok(!box().includes("내용연수장비") && box().includes("김이수"), "보안장비 유지관리 숨김");
+    hideMod(e, "certs");
+    ok(!q(e, "#expiry-box"), "모두 숨김 → 카드 없음");
+    eq(e.S.data.contracts.length + e.S.data.equipment.length + e.S.data.certs.length, 3, "자료는 그대로");
+  });
+  t("DH05 카드 ↔ 메뉴 표: 등록된 카드 · 실제 메뉴만 가리킨다", () => {
+    const e = makeEnv();
+    const { DASH_CARDS, CARD_MODS, cardShown } = e.w.SemisDash;
+    ok(CARD_MODS && typeof cardShown === "function", "표 · 판정 함수 노출");
+    Object.keys(CARD_MODS).forEach(id => {
+      ok(id in DASH_CARDS, id + " 는 등록된 카드");
+      CARD_MODS[id].forEach(mod => ok(e.S.data.menus.some(m => m.type === "module" && m.module === mod), mod + " 메뉴 존재"));
+    });
+    loginAs(e, "user");
+    e.S.data.menus.find(m => m.module === "certs").hidden = true;
+    eq(cardShown("certs"), false, "권한이 없으면 숨김 여부와 무관하게 false");
+    eq(cardShown("notice"), true, "메뉴 없는 카드는 권한만 본다");
+  });
+
   t("DV01 대시보드 카드 권한: user에게 민감 카드 숨김 (v2.10.1)", () => {
     const e = makeEnv();
     loginAs(e, "user");
