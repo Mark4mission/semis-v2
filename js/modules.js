@@ -12,7 +12,7 @@
 
   /* ════════════════ 대시보드 ════════════════ */
   /* ─── 대시보드 카드별 표시 권한 (v2.10.1) ───
-     새 카드를 추가할 때는 반드시 여기에 등록하고 vis를 지정할 것.
+     새 카드를 추가할 때는 반드시 여기에 등록하고 vis를 지정할 것(메뉴가 있는 카드는 아래 CARD_MODS 에도).
      vis: "all"(전체) | "mgr"(보안관리자 이상·열람그룹) | "hq"(항공보안HQ 이상·편집그룹) | "adm"(admin 전용) */
   const DASH_CARDS = {
     notice:   "all",  // 📢 공지사항
@@ -35,15 +35,32 @@
     const r = SeMIS.roleRank();
     return v === "all" || (v === "mgr" && r >= 2) || (v === "hq" && r >= 3) || (v === "adm" && r >= 4);
   };
-  window.SemisDash = { DASH_CARDS, cardVis }; // 테스트/외부 참조용
+  /* ─── 카드 ↔ 메뉴 (v2.58.2) ───
+     메뉴를 숨기면 그 메뉴의 카드 · 요약 타일 · 집계 항목이 대시보드에서도 빠진다(권한과 별개, 관리자 포함).
+     카드가 가리키는 메뉴가 여럿이면 모두 숨겼을 때 카드가 빠진다.
+     여기에 없는 카드(공지 · 보안등급 · 환경센서 · 바로가기 · 뉴스 · 인사이트)는 메뉴가 없어 대상이 아니다.
+     메뉴에서 여는 화면이 있는 카드를 추가하면 여기에도 등록할 것. */
+  const CARD_MODS = {
+    equip:    ["equipment"],
+    insp:     ["inspection"],
+    car:      ["carcap"],
+    certs:    ["certs"],
+    upcoming: ["schedule"],
+    kpi:      ["kpi"],
+    flight:   ["flight"],
+    expiry:   ["passes", "contracts-mgmt", "equipment", "certs"]
+  };
+  /* 같은 모듈을 가리키는 메뉴가 하나라도 보이면 숨김이 아니다 */
+  const modHidden = (mod) => {
+    const ms = SeMIS.sortedMenus().filter(m => m && m.type === "module" && m.module === mod);
+    return ms.length > 0 && ms.every(m => SeMIS.menuHidden(m));
+  };
+  const cardShown = (id) => cardVis(id) && !(CARD_MODS[id] && CARD_MODS[id].every(modHidden));
+  window.SemisDash = { DASH_CARDS, CARD_MODS, cardVis, cardShown }; // 테스트/외부 참조용
 
   /* 만료·점검 도래 목록 (출입증/계약/장비/이수증 통합, v2.8)
-     — v2.44: 상단 요약 타일과 카드가 같은 계산을 쓰도록 분리 */
-  /* v2.58: 메뉴를 숨긴 모듈은 대시보드 집계 · 이동 대상에서도 뺀다 (운항 현황 칸과 같은 규칙) */
-  const modHidden = (mod) => {
-    const mn = SeMIS.sortedMenus().find(m => m && m.type === "module" && m.module === mod);
-    return !!mn && SeMIS.menuHidden(mn);
-  };
+     — v2.44: 상단 요약 타일과 카드가 같은 계산을 쓰도록 분리
+     — v2.58 · v2.58.2: 메뉴를 숨긴 모듈의 항목은 뺀다 */
   function expiryList(d, canWrite) {
     const dl = (ds) => ds ? Math.round((new Date(ds) - new Date(todayISO())) / 86400000) : null;
     const items = [];
@@ -52,18 +69,18 @@
       const dd = dl(x.expire);
       if (dd <= 30) items.push({ d: dd, route: "passes", ico: "🪪", label: `출입증 · ${x.holder}${x.company ? " (" + x.company + ")" : ""}` });
     });
-    if (canWrite) (d.contracts || []).forEach(x => { // 계약 만료는 대외비 — hq 이상(canEdit)만
+    if (canWrite && !modHidden("contracts-mgmt")) (d.contracts || []).forEach(x => { // 계약 만료는 대외비 — hq 이상(canEdit)만
       if (x.status === "해지" || !x.end) return;
       const dd = dl(x.end);
       if (dd <= 60) items.push({ d: dd, route: "contracts-mgmt", ico: "💼", label: `계약 · ${x.name}` });
     });
-    (d.equipment || []).forEach(x => {
+    if (!modHidden("equipment")) (d.equipment || []).forEach(x => {
       if (x.status === "폐기" || !window.SemisEquipment || !SemisEquipment.replaceDue) return;
       const n = SemisEquipment.replaceDue(x);
       const dd = dl(n);
       if (dd !== null && dd <= 90) items.push({ d: dd, route: "equipment", ico: "🔧", label: `장비 내용연수 · ${x.name}` });
     });
-    (d.certs || []).forEach(x => { // v2.15: 교육 이수증 만료 (mgr 이상 카드지만 expiry는 all — 보안관리자 조건)
+    if (!modHidden("certs")) (d.certs || []).forEach(x => { // v2.15: 교육 이수증 만료 (mgr 이상 카드지만 expiry는 all — 보안관리자 조건)
       if (!x.expire || SeMIS.roleRank() < 2) return;
       const dd = dl(x.expire);
       if (dd <= 60) items.push({ d: dd, route: "certs", ico: "🎖", label: `이수증 · ${x.name} (${x.role || "교육"})` });
@@ -78,23 +95,28 @@
     const tiles = [];
     const wk = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const soon = (upcoming || []).filter(s => String(s.start) <= wk).length;
-    tiles.push({ n: soon, label: "7일 내 일정", tone: soon ? "tone-blue" : "tone-gray", go: "schedule" });
+    if (!modHidden("schedule")) tiles.push({ n: soon, label: "7일 내 일정", tone: soon ? "tone-blue" : "tone-gray", go: "schedule" });
 
     const m = new Date().getMonth() + 1;
     /* v2.47: 연기 건은 완료 집계 대상에서 제외 (모듈 완료율 산식과 일치) */
     const mi = (d.inspections || []).filter(x => x.month === m && x.category !== "주요일정"
       && x.status !== "취소" && x.status !== "연기");
     const md = mi.filter(x => x.status === "완료").length;
-    tiles.push({ n: md + " / " + mi.length, label: m + "월 점검 완료", tone: mi.length && md >= mi.length ? "tone-green" : "tone-blue", go: "inspection" });
+    if (!modHidden("inspection")) tiles.push({ n: md + " / " + mi.length, label: m + "월 점검 완료", tone: mi.length && md >= mi.length ? "tone-green" : "tone-blue", go: "inspection" });
 
-    if (window.SemisCarcap && SemisCarcap.dashStats) {
+    if (window.SemisCarcap && SemisCarcap.dashStats && !modHidden("carcap")) {
       const cs = SemisCarcap.dashStats();
       tiles.push({ n: cs.overdue || 0, label: "CAR 기한 경과", tone: cs.overdue ? "tone-red" : "tone-gray", go: "carcap" });
       tiles.push({ n: cs.active || 0, label: "CAR 진행 중", tone: cs.active ? "tone-blue" : "tone-gray", go: "carcap" });
     }
-    const ex = expiryList(d, canWrite);
-    const ex30 = ex.filter(x => x.d <= 30).length;
-    tiles.push({ n: ex30, label: "30일 내 만료 도래", tone: ex30 ? "tone-amber" : "tone-gray", go: ex[0] ? ex[0].route : (["passes", "certs", "equipment"].find(r => !modHidden(r)) || "dashboard") });
+    const exMods = CARD_MODS.expiry.filter(r => !modHidden(r));
+    if (exMods.length) {
+      const ex = expiryList(d, canWrite);
+      const ex30 = ex.filter(x => x.d <= 30).length;
+      tiles.push({ n: ex30, label: "30일 내 만료 도래", tone: ex30 ? "tone-amber" : "tone-gray",
+        go: ex[0] ? ex[0].route : (["passes", "certs", "equipment"].concat(canWrite ? ["contracts-mgmt"] : []).find(r => exMods.includes(r)) || "dashboard") });
+    }
+    if (!tiles.length) return "";
 
     return `<div class="ds-panel ds-panel-tint ds-brief">
       <div class="ds-stats">${tiles.map(t =>
@@ -141,7 +163,7 @@
               </div>
               <div id="notice-list"></div>
             </div>` : "",
-        equip: cardVis("equip") && window.SemisEquipment && SemisEquipment.renderDash ? `<div class="ds-panel">
+        equip: cardShown("equip") && window.SemisEquipment && SemisEquipment.renderDash ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">🔧</i>보안장비 · 고장신고</span> <span class="spacer"></span>
                 <button class="btn btn-ghost btn-sm" id="btn-go-equip">전체보기</button>
                 <a class="btn btn-ghost btn-sm" href="https://airzeta-security-system.web.app" target="_blank" rel="noopener">CARES ↗</a>
@@ -161,21 +183,21 @@
               </div>
               <div id="level-box"></div>
             </div>` : "",
-        insp: cardVis("insp") ? `<div class="ds-panel">
+        insp: cardShown("insp") ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">🕵️</i>보안점검 실적</span> <span class="spacer"></span>
                 <button class="btn btn-ghost btn-sm" id="btn-go-insp">전체보기</button></div>
               <div id="insp-box"></div>
             </div>` : "",
-        car: cardVis("car") && window.SemisCarcap ? `<div class="ds-panel">
+        car: cardShown("car") && window.SemisCarcap ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">📋</i>부적합·시정조치 (CAR)</span> <span class="spacer"></span>
                 <button class="btn btn-ghost btn-sm" id="btn-go-car">전체보기</button></div>
               <div id="car-box"></div>
             </div>` : "",
-        expiry: cardVis("expiry") ? `<div class="ds-panel">
+        expiry: cardShown("expiry") ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">⏳</i>만료 · 점검 도래</span></div>
               <div id="expiry-box"></div>
             </div>` : "",
-        certs: cardVis("certs") && window.SemisCerts ? `<div class="ds-panel">
+        certs: cardShown("certs") && window.SemisCerts ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">🎖</i>교육 이수증</span> <span class="spacer"></span>
                 <button class="btn btn-ghost btn-sm" id="btn-go-certs">전체보기</button></div>
               <div id="certs-box"></div>
@@ -194,12 +216,12 @@
                   '<div class="empty">등록된 바로가기가 없습니다.</div>'}
               </div>
             </div>` : "",
-        upcoming: cardVis("upcoming") ? `<div class="ds-panel">
+        upcoming: cardShown("upcoming") ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">📅</i>다가오는 일정</span> <span class="spacer"></span>
                 <button class="btn btn-ghost btn-sm" id="btn-go-schedule">전체보기</button></div>
               <div id="upcoming-box"></div>
             </div>` : "",
-        kpi: cardVis("kpi") && window.SemisKpi ? `<div class="ds-panel">
+        kpi: cardShown("kpi") && window.SemisKpi ? `<div class="ds-panel">
               <div class="ds-hd"><span class="ds-pill ds-pill-lite"><i class="em">📈</i>KPI 진행현황</span> <span class="spacer"></span>
                 <button class="btn btn-ghost btn-sm" id="btn-go-kpi">전체보기</button></div>
               <div id="kpi-box"></div>
@@ -221,9 +243,9 @@
               <div id="insight-box"></div>
             </div>` : ""
       };
-      /* v2.54: 운항 현황 — 메뉴를 숨기면 대시보드 칸도 빠진다 */
+      /* v2.54: 운항 현황 — 메뉴를 숨기면 대시보드 칸도 빠진다(메뉴 권한도 따른다) */
       const flightMenu = SeMIS.sortedMenus().find(m => m && m.type === "module" && m.module === "flight");
-      const flightCard = !guest && cardVis("flight") && window.SemisFlight && (!flightMenu || SeMIS.navVisible(flightMenu))
+      const flightCard = !guest && cardShown("flight") && window.SemisFlight && (!flightMenu || SeMIS.canSee(flightMenu))
         ? SemisFlight.dashHTML() : "";
       const colL = guest
         ? C.notice + C.news                                            // guest 좌측: 공지 → 뉴스
@@ -806,7 +828,7 @@
         <div class="card-title">메뉴 구성 <span class="spacer"></span>
           <button class="btn btn-primary btn-sm" id="btn-add-menu">+ 메뉴 추가</button></div>
         <p class="form-hint" style="margin-bottom:12px">외부 웹주소를 링크 메뉴로 등록하거나, 그룹을 만들어 메뉴를 분류할 수 있습니다. ▲▼로 순서 변경.<br>
-          <b>👁 숨기기</b>는 권한과 별개로 <b>모든 사용자의 화면(사이드바 · 통합검색 · 대시보드 바로가기)</b>에서 해당 메뉴를 감춥니다. 기능은 그대로 남아 주소로는 접근할 수 있고, 그룹을 숨기면 하위 메뉴도 함께 숨겨집니다.</p>
+          <b>👁 숨기기</b>는 권한과 별개로 <b>모든 사용자의 화면(사이드바 · 통합검색 · 대시보드 카드 · 요약)</b>에서 해당 메뉴를 감춥니다. 기능은 그대로 남아 주소로는 접근할 수 있고, 그룹을 숨기면 하위 메뉴도 함께 숨겨집니다.</p>
         <div id="menu-tree">`;
     menus.filter(m => !m.parent || m.type === "group").forEach(m => {
       html += row(m, false);
